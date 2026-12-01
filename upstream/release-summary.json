@@ -1,29 +1,26 @@
 {
-  "version": "2.32.0",
+  "version": "2.37.0",
   "changes": {
     "en-US": [
-      "Desktop users can choose Antigravity Standalone or the agy CLI and clear a custom executable path. Thanks @yulei666 (#878).",
-      "Android loads smaller previews for images in notes. Full-screen viewing and downloads still use the original image. Thanks @flipcyde101 (#875, related to #869).",
-      "Poster rendering now uses server notifications, reducing requests from idle clients. For self-hosted instances, upgrade the server and clients together to use notifications.",
-      "Public share outlines show long headings in full and jump to sections in one click. Shared notebooks can sort titles in either direction, with numbers in natural order.",
-      "Web and desktop tables size columns to their content and show clearer alternating row shading. Thanks @geekqq (#884).",
-      "On Windows, headings that mix Japanese and Latin text use more consistent font weights. Thanks @Golden007-prog (#890)."
+      "Added a native Excalidraw whiteboard note type with drawing, auto-save, light/dark theme sync, copy-as-image, and PNG/SVG/Excalidraw import and export on Web and desktop, plus automatic static preview generation and full-text search indexing for viewing on mobile, public shares, and knowledge bases.",
+      "Refined rich-text H1–H6 heading level indicators to appear in the gutter only for the active heading line containing the cursor.",
+      "Fixed / slash command and @ note-mention suggestion lists not scrolling to keep the highlighted item in view during keyboard arrow navigation.",
+      "Fixed HTML fullscreen requests (such as note video player fullscreen) hanging without response in the desktop app.",
+      "Significantly reduced desktop installer, Web bundle, Android APK, and iOS app sizes by pruning unused dependencies, fonts, and native libraries."
     ],
     "zh-CN": [
-      "桌面端可以在 Antigravity 独立版与 agy CLI 之间切换，也可以清除自定义可执行文件路径。感谢 @yulei666（#878）。",
-      "Android 笔记内的图片使用缩略图，全屏查看和下载仍使用原图。感谢 @flipcyde101（#875，关联 #869）。",
-      "海报渲染改由服务端通知，减少客户端空闲时的请求。自托管用户需同时更新服务端和客户端以使用通知。",
-      "公开分享页的大纲会完整显示长标题，点击一次即可跳转。分享笔记本支持按标题升序或降序排列，标题中的数字按自然顺序排序。",
-      "Web 和桌面端表格按内容调整列宽，交替行底色更清晰。感谢 @geekqq（#884）。",
-      "Windows 上混排日文和拉丁字母的标题字重更一致。感谢 @Golden007-prog（#890）。"
+      "新增原生「白板（Excalidraw）」独立笔记类型，支持在 Web 和桌面端绘图、自动保存、跟随明暗主题、复制图片、导入/导出 PNG、SVG 与 .excalidraw，保存时自动生成静态预览图与全文索引，支持在移动端、外链分享与知识库站点查看并通过内部链接跳转。",
+      "优化富文本编辑模式的 H1–H6 标题层级标识，改为仅在当前光标所在标题行的左侧展示，保持正文排版更清爽。",
+      "修复在编辑器中使用 / 命令菜单和 @ 引用笔记列表时，通过键盘上下方向键切换选中项超出可视区域后列表不自动跟随滚动的问题。",
+      "修复桌面端点击笔记视频播放器全屏按钮或进入页面全屏（requestFullscreen）无响应的问题。",
+      "大幅优化桌面端安装包、Web 资源、Android APK 与 iOS 应用体积，精简冗余依赖、字体与本地库以加快下载和启动速度。"
     ],
     "ja": [
-      "デスクトップ版で Antigravity 単体版と agy CLI を切り替え、カスタム実行ファイルのパスを解除できます。",
-      "Android のノート内画像は縮小プレビューを読み込み、全画面表示とダウンロードでは元の画像を使用します。",
-      "ポスター生成をサーバー通知に切り替え、待機中のリクエストを減らしました。セルフホスト環境ではサーバーとクライアントを更新してください。",
-      "公開ページの目次では長い見出しが全文表示され、ワンクリックで移動できます。共有ノートブックは数字を自然順で扱い、タイトルの昇順・降順で並べ替えられます。",
-      "Web 版とデスクトップ版の表は内容に合わせて列幅を調整し、行の交互色が見やすくなりました。",
-      "Windows で日本語とラテン文字が混在する見出しの太さを揃えました。"
+      "ネイティブの Excalidraw ホワイトボードノートを追加しました。Web とデスクトップで描画、自動保存、ライト/ダークテーマ連動、画像コピー、PNG・SVG・Excalidraw のインポート/エクスポートに対応し、保存時に静的プレビューと全文検索インデックスを自動生成してモバイルや公開共有でも閲覧できます。",
+      "リッチテキスト編集時の H1〜H6 見出しレベル表示を、カーソルのある見出し行の左側のみに表示するよう改善しました。",
+      "エディターの / コマンドメニューと @ ノート参照候補リストで、キーボードの上下移動時に選択中の項目へ自動スクロールされない不具合を修正しました。",
+      "デスクトップアプリでノート内の動画フルスクリーンボタンなどの HTML フルスクリーン要求が応答しない不具合を修正しました。",
+      "不要な依存関係・フォント・ネイティブライブラリを整理し、デスクトップインストーラー、Web、Android APK、iOS アプリのサイズを大幅に削減しました。"
     ]
   }
 }
