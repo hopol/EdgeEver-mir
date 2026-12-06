@@ -126,10 +126,14 @@ notes; edit the Draft directly to adjust credits.
   Issue closed; retry with
   `bun run publish:stores -- --release vX.Y.Z --platform ios`. See
   [Mobile Store Delivery](store-delivery.md).
-- Web Clipper store submission is a separate official-repository workflow.
-  Run **Submit Web Clipper** after increasing `apps/extension/package.json`.
-  It does not run as part of `bun run release`, and its review does not change
-  a GitHub Release. See [Web Clipper store submission](extension-store.md).
+- When the audited range includes Web Clipper changes (`apps/extension/` or its
+  shared extension sources), `bun run release` validates the extension build and
+  syncs `apps/extension/package.json` to the main Release version. After the
+  formal Release is published, **Submit Web Clipper** automatically submits that
+  version to Chrome Web Store and Firefox AMO asynchronously without blocking or
+  altering the GitHub Release; when no extension files changed, the version stays
+  unchanged and the store workflow skips submission. Manual runs remain available
+  for standalone extension releases. See [Web Clipper store submission](extension-store.md).
 - Published desktop and Android audits read asset names and download
   installers through the release API URL. `gh release view --json assets` and
   `gh release download` can stay empty after a draft is published, and treating
@@ -162,7 +166,10 @@ Independent builds are not required to have the same registry digest.
   run instead of creating another Issue, commit, or Release.
 - A failed post-publication native or GHCR audit attempts to return the Release to
   Draft and leaves the Issue open.
-- After those audits pass, the script closes the tracking Issue before waiting
-  for App Store delivery. A later App Store failure leaves that Issue closed.
+- After those audits pass, the script closes the tracking Issue, automatically
+  deletes withdrawn Draft Releases superseded within the same release cycle and
+  closes their temporary tracking Issues as `not_planned` (cleanup errors only
+  log warnings and never block publication), and then waits for App Store
+  delivery. A later App Store failure leaves that Issue closed.
 - If an explicit application installation fails, the script restores the previous
   app from its macOS Trash backup when possible.

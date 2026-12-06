@@ -1,26 +1,35 @@
 {
-  "version": "2.37.0",
+  "version": "2.43.0",
   "changes": {
     "en-US": [
-      "Added a native Excalidraw whiteboard note type with drawing, auto-save, light/dark theme sync, copy-as-image, and PNG/SVG/Excalidraw import and export on Web and desktop, plus automatic static preview generation and full-text search indexing for viewing on mobile, public shares, and knowledge bases.",
-      "Refined rich-text H1–H6 heading level indicators to appear in the gutter only for the active heading line containing the cursor.",
-      "Fixed / slash command and @ note-mention suggestion lists not scrolling to keep the highlighted item in view during keyboard arrow navigation.",
-      "Fixed HTML fullscreen requests (such as note video player fullscreen) hanging without response in the desktop app.",
-      "Significantly reduced desktop installer, Web bundle, Android APK, and iOS app sizes by pruning unused dependencies, fonts, and native libraries."
+      "Added External Connectors (Beta) supporting Notion, Feishu Docs, and Email IMAP (desktop and self-hosted Docker) with scheduled bidirectional sync and conflict guards, MCP tools for connector setup and syncing, linked connector badges in note cards and the editor header, and removed the Beta badge from Whiteboard.",
+      "Added internal read-only sharing (Phase 1) for multi-user instances, allowing notes and notebooks to be shared read-only with workspace members under a new 'Shared with me' sidebar view; self-hosted instances should apply database migrations through 0112.",
+      "Added Chinese word segmentation and relaxed search matching to local offline mirrors across Web, desktop, Android, and iOS to match server-side search behavior.",
+      "Normalized common code block language aliases (such as js, ts, py, sh, and yml) for highlighting and added one-click note-wide language sync (all blocks or plain-text blocks only) to the code block menu. Thanks to @lacioris (#978).",
+      "Fixed the Assets view on desktop and Web showing only the cached 500-item count instead of the server-wide attachment summary, automatically refreshing after background sync and indicating when only the latest items are shown.",
+      "Optimized note scrolling and outline active-heading scroll tracking to reduce layout thrashing on long notes.",
+      "Fixed strikethrough formatting being dropped when importing notes from Evernote, Flomo, or HTML. Thanks to @jayhemnani9910 (#970).",
+      "Fixed the Web Clipper extension failing to save pages with titles longer than 160 characters (such as X posts) by safely clamping memo titles while keeping the full heading in the note body."
     ],
     "zh-CN": [
-      "新增原生「白板（Excalidraw）」独立笔记类型，支持在 Web 和桌面端绘图、自动保存、跟随明暗主题、复制图片、导入/导出 PNG、SVG 与 .excalidraw，保存时自动生成静态预览图与全文索引，支持在移动端、外链分享与知识库站点查看并通过内部链接跳转。",
-      "优化富文本编辑模式的 H1–H6 标题层级标识，改为仅在当前光标所在标题行的左侧展示，保持正文排版更清爽。",
-      "修复在编辑器中使用 / 命令菜单和 @ 引用笔记列表时，通过键盘上下方向键切换选中项超出可视区域后列表不自动跟随滚动的问题。",
-      "修复桌面端点击笔记视频播放器全屏按钮或进入页面全屏（requestFullscreen）无响应的问题。",
-      "大幅优化桌面端安装包、Web 资源、Android APK 与 iOS 应用体积，精简冗余依赖、字体与本地库以加快下载和启动速度。"
+      "新增「连接器」（Beta）能力：支持接入 Notion、飞书文档与邮箱 IMAP（桌面端及自托管 Docker），提供通用定时双向同步与冲突保护、MCP 连接器配置与同步工具，并在笔记卡片与编辑器顶栏显示关联连接器徽章；同时移除白板的 Beta 标识。",
+      "多用户实例新增站内只读共享（Phase 1）：支持将单篇笔记或笔记本只读共享给同实例成员，并在侧边栏新增「与我共享」视图；自托管实例升级时请应用截至 0112 的数据库迁移。",
+      "Web、桌面端、Android 与 iOS 客户端本地离线镜像搜索支持中文分词与宽松匹配，与服务端检索行为保持一致。",
+      "代码块支持常见语言别名（如 js、ts、py、sh、yml 等）自动归一化与高亮识别，并在代码块操作菜单中新增「应用到全部代码块 / 仅纯文本代码块」的一键同步功能。感谢 @lacioris（#978）。",
+      "修复桌面端与 Web 端「附件管理」在存在本地缓存时仅统计前 500 条而非服务器全量统计的问题，后台刷新完成后自动更新列表与统计并在超出显示上限时标注当前展示条数。",
+      "优化长笔记滚动与目录大纲滚动跟踪性能，减少滚动时的布局抖动与重排开销。",
+      "修复从印象笔记、Flomo 或 HTML 导入笔记时丢失删除线格式的问题。感谢 @jayhemnani9910（#970）。",
+      "修复浏览器剪藏插件保存 X 等长标题网页时因超过 160 字符限制而失败的问题，自动按字符边界截断标题并在正文首行保留完整原标题。"
     ],
     "ja": [
-      "ネイティブの Excalidraw ホワイトボードノートを追加しました。Web とデスクトップで描画、自動保存、ライト/ダークテーマ連動、画像コピー、PNG・SVG・Excalidraw のインポート/エクスポートに対応し、保存時に静的プレビューと全文検索インデックスを自動生成してモバイルや公開共有でも閲覧できます。",
-      "リッチテキスト編集時の H1〜H6 見出しレベル表示を、カーソルのある見出し行の左側のみに表示するよう改善しました。",
-      "エディターの / コマンドメニューと @ ノート参照候補リストで、キーボードの上下移動時に選択中の項目へ自動スクロールされない不具合を修正しました。",
-      "デスクトップアプリでノート内の動画フルスクリーンボタンなどの HTML フルスクリーン要求が応答しない不具合を修正しました。",
-      "不要な依存関係・フォント・ネイティブライブラリを整理し、デスクトップインストーラー、Web、Android APK、iOS アプリのサイズを大幅に削減しました。"
+      "外部コネクター（Beta）を追加し、Notion・Feishu Docs・メール IMAP（デスクトップおよびセルフホスト Docker）の定期双方向同期と競合保護、MCP ツール、ノートカード・エディター上部の連携バッジに対応しました。あわせてホワイトボードの Beta 表示を削除しました。",
+      "マルチユーザー環境向けにインスタンス内の読み取り専用共有（Phase 1）を追加し、ノートやノートブックをメンバーと共有してサイドバーの「共有アイテム」から閲覧できるようにしました。セルフホスト環境ではマイグレーション 0112 まで適用してください。",
+      "Web・デスクトップ・Android・iOS のローカルオフラインミラー検索で中国語の分かち書きと緩和検索に対応し、サーバー側と一貫した検索体験にしました。",
+      "コードブロックの一般的な言語エイリアス（js、ts、py、sh、yml など）を自動正規化し、メニューからノート内の全コードブロックまたはプレーンテキストのみへ言語を一括同期できるようにしました。",
+      "デスクトップおよび Web の添付ファイル管理でローカルキャッシュ時にサーバー全体の統計が表示されない不具合を修正し、バックグラウンド同期後に自動更新されるようにしました。",
+      "長文ノートのスクロールと目次のアクティブ見出し追従のパフォーマンスを最適化しました。",
+      "Evernote・Flomo・HTML からのノート取り込み時に取り消し線が失われる不具合を修正しました。",
+      "Web Clipper 拡張機能で 160 文字を超えるタイトルのページ（X 投稿など）の保存が失敗する不具合を修正し、タイトルを安全に切り詰めつつ本文見出しに全文を保持するようにしました。"
     ]
   }
 }

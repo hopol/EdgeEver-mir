@@ -1127,6 +1127,7 @@ export const fr = {
     }
   },
   notebookPane: {
+    sharedWithMe: "Partagé avec moi",
     notebooks: "Carnets",
     workspaceFallback: "Espace de notes Edge",
     backToList: "Retour à la liste des notes",
@@ -1155,7 +1156,10 @@ export const fr = {
       discardingConflicts: "Application des versions cloud...",
       retry: "{{count}} éléments de synchronisation requièrent votre attention",
       pending: "{{count}} en attente",
-      synced: "Synchronisé"
+      synced: "Synchronisé",
+      uploadingProgress: "Téléversement {{uploaded}} / {{total}} ({{percent}}%)",
+      confirmingUpload: "Confirmation du téléversement…",
+      uploadConfirmed: "Téléversement confirmé : {{filename}}"
     },
     syncDetails: {
       title: "Détails de la synchronisation",
@@ -1178,6 +1182,9 @@ export const fr = {
       discardDescription: "Le contenu de cet élément de synchronisation qui n'a pas été téléversé sera définitivement supprimé. Les autres notes et données du cloud ne sont pas affectées.",
       reportIssue: "Signaler un problème",
       reportTitlePrefix: "[Sync] La synchronisation de l'application de bureau requiert votre attention",
+      stagedResumableTitle: "Téléversements de pièces jointes reprenables",
+      stagedResumableProgress: "Téléversé {{uploaded}} / {{total}} ({{percent}}%), reprendra à la prochaine synchronisation",
+      stagedPendingUpload: "En attente de téléversement ({{total}})",
       reportPasteField: "Le rapport est trop long pour être prérempli. Copiez le texte ci-dessous dans le champ « {{field}} » sur GitHub.",
       reportCopyField: "Copier le contenu du champ « {{field}} »",
       operations: {
@@ -1203,6 +1210,10 @@ export const fr = {
     }
   },
   notebookTree: {
+    copyId: "Copier l’identifiant du carnet",
+    copyIdAfterSync: "Synchronisez pour copier l’identifiant du carnet",
+    idCopied: "Identifiant du carnet copié : {{id}}",
+    idCopyFailed: "Impossible de copier l’identifiant du carnet.",
     dragNotebook: "Déplacer le carnet « {{name}} »",
     expandCollapse: "Développer/réduire",
     collapse: "Réduire {{name}}",
@@ -1335,6 +1346,7 @@ export const fr = {
       }
     },
     imageCompressionTitle: "Compresser les images des notes",
+    imageCompressionDescription: "Convertit les grandes images en WebP avant l'envoi tout en préservant la largeur des captures longues et en ignorant les petites images ou animations. Désactivez pour garder les originaux.",
     imageCompressionAria: "Compresser les images des notes",
     showDescendantNotesTitle: "Afficher les notes des sous-carnets",
     showDescendantNotesAria: "Afficher les notes des sous-carnets dans les carnets parents",
@@ -1470,6 +1482,7 @@ export const fr = {
       edit: "Modifier les couleurs",
       import: "Importer",
       export: "Exporter",
+      exportManifest: "Exporter le paquet de thème",
       reset: "Rétablir les valeurs par défaut",
       name: "Nom du thème",
       background: "Arrière-plan",
@@ -1586,6 +1599,10 @@ export const fr = {
       version: "Version",
       source: "Source",
       installedAt: "Installé le",
+      downloads: "Téléchargements",
+      updatedAt: "Mis à jour",
+      author: "Auteur",
+      category: "Catégorie",
       networkHosts: "Sites web déclarés (métadonnées héritées)"
     },
     updates: {
@@ -1607,6 +1624,7 @@ export const fr = {
     panel: "Panneau du plugin",
     panelDescription: "Cette interface est fournie par un plugin de confiance activé.",
     sources: {
+      official: "Officiel",
       verified: "Vérifié",
       community: "Communauté",
       github: "Sideload GitHub",
@@ -1630,8 +1648,25 @@ export const fr = {
       submissionRepository: "URL du dépôt GitHub à soumettre",
       precheck: "Vérification préalable",
       precheckRunning: "Vérification préalable en cours…",
-      precheckPassed: "Vérification préalable réussie. Ajoutez plugins/{{id}}.json dans le dépôt communautaire, en utilisant cette même URL de dépôt et cet identifiant de plugin.",
-      openSubmission: "Ouvrir les instructions de soumission"
+      precheckPassedReady: "Vérification préalable réussie. Le brouillon de plugins/{{id}}.json a été prérempli et est prêt pour une pull request.",
+      precheckPassed: "Vérification préalable réussie. Complétez {{fields}} dans plugins/{{id}}.json puis ouvrez une pull request.",
+      openSubmission: "Créer une pull request sur GitHub",
+      searchPlaceholder: "Rechercher des extensions…",
+      installedOnly: "Installées uniquement",
+      count: "{{count}} extensions affichées",
+      noMatches: "Aucune extension correspondante.",
+      installed: "Installée",
+      official: "Officiel",
+      installFromUrl: "Installer via URL",
+      downloadsCount: "{{count}} téléchargements",
+      updatedRelative: "Mis à jour {{time}}",
+      updatedJustNow: "Mis à jour à l’instant",
+      sortLabel: "Trier les plugins",
+      sort: {
+        default: "Par défaut",
+        downloads: "Plus téléchargés",
+        updated: "Mis à jour récemment",
+      },
     },
     toolbar: {
       open: "Plugins",
@@ -2876,6 +2911,7 @@ export const fr = {
     title: "Gestionnaire de pièces jointes",
     fileCount: "{{count}} fichiers",
     imageCount: "{{count}} images",
+    showingRecentCount: "{{count}} les plus récents affichés",
     filters: {
       all: "Tous",
       image: "Images",
@@ -3104,7 +3140,10 @@ export const fr = {
       imageCompressing: "Compression de l'image",
       imagePreparing: "Traitement de l'image",
       waitingToUpload: "En attente de téléversement",
-      fileUploading: "Téléversement du fichier en cours"
+      fileUploading: "Téléversement du fichier en cours",
+      uploadingProgress: "Téléversement {{percent}}% ({{uploaded}} / {{total}})",
+      confirmingUpload: "Confirmation sur le serveur…",
+      uploadConfirmed: "Téléversement confirmé"
     },
     notebookFallback: "Carnet",
     saveAndBack: "Enregistrer et revenir à la liste",
@@ -3412,6 +3451,25 @@ export const fr = {
     homepageSelected: "Page d'accueil sélectionnée"
   },
   sharing: {
+    publicTab: "Lien public",
+    internalTab: "Partager avec des utilisateurs",
+    internalTitle: "Partage interne en lecture seule",
+    internalMemoHint: "Les utilisateurs sélectionnés sur cette instance peuvent consulter cette note et ses pièces jointes en lecture seule.",
+    internalNotebookHint: "Les utilisateurs sélectionnés sur cette instance peuvent consulter ce carnet (sous-carnets inclus) et ses notes en lecture seule.",
+    internalSearchPlaceholder: "Rechercher un identifiant ou nom",
+    internalAddAction: "Partager",
+    internalNoRecipients: "Aucun autre utilisateur actif disponible pour le partage.",
+    internalNoMatches: "Aucun utilisateur correspondant.",
+    internalSharedUsersTitle: "Partagé avec",
+    internalEmpty: "Partagé avec aucun utilisateur pour le moment.",
+    internalReadOnlyBadge: "Lecture seule",
+    internalRevoke: "Retirer",
+    internalShareFailed: "Impossible de mettre à jour le partage interne.",
+    sharedWithMeEmpty: "Aucune note ne vous a encore été partagée.",
+    sharedWithMeOffline: "« Partagé avec moi » est uniquement accessible en ligne en lecture seule.",
+    sharedWithMeOwner: "De {{owner}}",
+    sharedWithMeReadOnlyHint: "Note partagée en lecture seule. L'édition et la synchronisation hors ligne sont désactivées.",
+    sharedWithMeNotebooksAll: "Tout",
     individual: "Lien de note individuel",
     createIndividual: "Créer un lien de note individuel",
     qrCode: "Code QR",
@@ -3587,6 +3645,9 @@ export const fr = {
     codeBlock: "Bloc de code",
     copyCode: "Copier le code",
     copyCodeLineHint: "{{shortcut}} copie la ligne active",
+    codeBlockActions: "Actions du bloc de code",
+    syncCodeLanguageAll: "Appliquer le langage à tous les blocs de code",
+    syncCodeLanguagePlaintext: "Appliquer le langage aux blocs de texte brut uniquement",
     codeCopied: "Copié",
     codeCopyFailed: "Échec de la copie",
     codeLanguage: "Langage du code",

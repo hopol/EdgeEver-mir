@@ -105,10 +105,12 @@ Draft 时拒绝关闭。可加 `--dry-run` 只查看计划。旧发布没有这�
   GitHub Release 保持已发布，跟踪 Issue 保持已关闭；用
   `bun run publish:stores -- --release vX.Y.Z --platform ios` 重试即可。详见
   [移动端商店交付](store-delivery.zh-CN.md)。
-- 网页剪藏插件的商店提交是官方仓库里的独立工作流。提高
-  `apps/extension/package.json` 的版本后，运行 **Submit Web Clipper**。
-  它不属于 `bun run release`，审核结果也不会改变 GitHub Release。详见
-  [网页剪藏插件商店提交](extension-store.zh-CN.md)。
+- 审计范围内包含网页剪藏插件（`apps/extension/` 或其共享源码）变化时，`bun run release`
+  会自动执行扩展构建校验，并将 `apps/extension/package.json` 版本同步为主应用版本号。
+  正式 Release 发布后，**Submit Web Clipper** 工作流会自动异步向 Chrome 网上应用店与
+  Firefox AMO 提交该版本，不阻塞 GitHub Release，审核结果也不会改变已发布的 Release；
+  未发生扩展变化时保持原版本，工作流自动跳过。也可单独手动触发 **Submit Web Clipper**。
+  详见 [网页剪藏插件商店提交](extension-store.zh-CN.md)。
 - 公开发布后的桌面和 Android 审计通过 Release API URL 读取文件名并下载安装包。
   Draft 刚公开时，`gh release view --json assets` 和 `gh release download`
   可能持续看不到这些文件；如果把空列表当成资产缺失，发布会被退回 Draft。
@@ -135,6 +137,5 @@ GitHub 官方仓库必须配置 `CNB_TCR_BUILD_PUSH_TOKEN` Actions Secret，该�
   Release。
 - 发布后的原生资产或 GHCR 镜像审计失败时，脚本会尝试将 Release 恢复为
   Draft，并保留 Issue。
-- 这些审计通过后，脚本会先关闭跟踪 Issue，再等待 App Store 投递。之后的
-  App Store 失败会让该 Issue 维持关闭。
+- 这些审计通过后，脚本会先关闭跟踪 Issue，自动清理同一发布周期内被本次正式版替代的作废 Draft Release 并以 `not_planned` 关闭其临时跟踪 Issue（清理失败仅打印告警，不阻塞发布），再等待 App Store 投递。之后的 App Store 失败会让该 Issue 维持关闭。
 - 显式安装时若替换应用失败，脚本会尽可能从 macOS 废纸篓备份恢复上一版应用。
