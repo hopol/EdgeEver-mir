@@ -32,7 +32,9 @@ import { cn } from "@/lib/utils";
 import type { NoteImportController } from "@/lib/note-import/controller";
 import { AuthorXSettingsLink } from "./settings/AuthorXSettingsLink";
 import { FeedbackLink } from "./settings/FeedbackLink";
+import type { StartupNotebookSettingsProps } from "./settings/StartupNotebookSettingsItem";
 import { PreferenceCard } from "./settings/PreferenceCard";
+import { SponsorSettingsLink } from "./settings/SponsorSettingsLink";
 import { ThemeToggle } from "./ThemeToggle";
 import type { AuthUser } from "@edgeever/shared";
 import { contentEnterMotion } from "@/lib/motion";
@@ -67,6 +69,7 @@ const subscribeViewport = (callback: () => void) => {
 };
 
 interface SettingsPaneProps {
+  startupNotebook: StartupNotebookSettingsProps;
   onClose: () => void;
   onOpenTemplates: () => void;
   onOpenAiPrompts: () => void;
@@ -87,6 +90,7 @@ interface SettingsPaneProps {
   defaultImportNotebookId: string | null;
   onOpenExecutionCenter: () => void;
   onOpenMemo: (memoId: string, notebookId: string) => void;
+  onOpenNotebook?: (notebookId: string) => void;
 }
 
 // Slate and brand color variables already switch values with the root theme.
@@ -111,6 +115,7 @@ interface TabItem {
 }
 
 export const SettingsPane = ({
+  startupNotebook,
   onClose,
   onOpenTemplates,
   onOpenAiPrompts,
@@ -131,6 +136,7 @@ export const SettingsPane = ({
   defaultImportNotebookId,
   onOpenExecutionCenter,
   onOpenMemo,
+  onOpenNotebook,
 }: SettingsPaneProps) => {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -264,6 +270,7 @@ export const SettingsPane = ({
           <div className="grid gap-6">
             <PreferenceCard
               section={key}
+              startupNotebook={startupNotebook}
               demoMode={demoMode}
               imageCompressionEnabled={imageCompressionEnabled}
               onImageCompressionChange={onImageCompressionChange}
@@ -274,6 +281,7 @@ export const SettingsPane = ({
               <div className="hidden divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-card lg:block">
                 <FeedbackLink />
                 <AuthorXSettingsLink />
+                <SponsorSettingsLink />
               </div>
             ) : null}
           </div>
@@ -340,10 +348,15 @@ export const SettingsPane = ({
         );
       case "connectors":
         return (
-          <ConnectorsCard
-            demoMode={demoMode}
-            onImported={refreshWorkspaceAfterImport}
-          />
+          <SettingsGroup>
+            <ConnectorsCard
+              demoMode={demoMode}
+              defaultNotebookId={defaultImportNotebookId}
+              onImported={refreshWorkspaceAfterImport}
+              onOpenMemo={onOpenMemo}
+              onOpenNotebook={onOpenNotebook}
+            />
+          </SettingsGroup>
         );
       case "advanced":
         return (
@@ -510,6 +523,7 @@ export const SettingsPane = ({
               <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-card">
                 <FeedbackLink />
                 <AuthorXSettingsLink />
+                <SponsorSettingsLink />
               </div>
             </div>
           ) : (

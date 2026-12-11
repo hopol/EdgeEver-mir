@@ -44,6 +44,8 @@ contextBridge.exposeInMainWorld("edgeeverDesktop", Object.freeze({
   setScreenshotShortcut: (binding) => ipcRenderer.invoke("desktop:set-screenshot-shortcut", binding),
   loginItem: () => ipcRenderer.invoke("desktop:login-item"),
   setLoginItem: (patch) => ipcRenderer.invoke("desktop:set-login-item", patch),
+  menuBar: () => ipcRenderer.invoke("desktop:menu-bar"),
+  setMenuBar: (patch) => ipcRenderer.invoke("desktop:set-menu-bar", patch),
   captureGlobalShortcut: (capturing) => ipcRenderer.invoke("desktop:capture-global-shortcut", capturing),
   setAccountScope: (accountId) => ipcRenderer.invoke("desktop:set-account-scope", accountId),
   apiBaseUrl: ipcRenderer.sendSync("desktop:api-base-url-sync"),
@@ -189,6 +191,7 @@ contextBridge.exposeInMainWorld("edgeeverDesktop", Object.freeze({
     return () => ipcRenderer.removeListener("desktop:hibernate-prepare", listener);
   },
   syncScheduledTasks: (tasks) => ipcRenderer.invoke("desktop:sync-scheduled-tasks", tasks),
+  showTodoReminder: (payload) => ipcRenderer.invoke("desktop:show-todo-reminder", payload),
   onScheduledTask: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on("desktop:scheduled-task", listener);
