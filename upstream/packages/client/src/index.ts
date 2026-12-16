@@ -1,5 +1,5 @@
 import type { ImportMemosInput, ImportMemosResponse } from "@edgeever/shared/note-import/types";
-import type { NotebookUpdateInput } from "@edgeever/shared";
+import type { MemoListScope, NotebookUpdateInput } from "@edgeever/shared";
 import {
   parsePreparedAiGeneration,
   streamDirectAiGeneration,
@@ -56,6 +56,7 @@ import type {
   InternalShareRecipient,
   InternalMemoShare,
   InternalNotebookShare,
+  SharedWithMeSummary,
   SharedWithMeNotebook,
   SharedWithMeMemoSummary,
   SharedWithMeMemoDetail,
@@ -585,6 +586,8 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       request<{ ok: true }>(`/api/v1/notebooks/${encodeURIComponent(notebookId)}/internal-shares/${encodeURIComponent(userId)}`, {
         method: "DELETE",
       }),
+    getSharedWithMeSummary: () =>
+      request<SharedWithMeSummary>("/api/v1/shared-with-me/summary"),
     listSharedWithMeNotebooks: () =>
       request<{ notebooks: SharedWithMeNotebook[] }>("/api/v1/shared-with-me/notebooks"),
     listSharedWithMeMemos: (input: { notebookId?: string | null; q?: string; limit?: number; cursor?: string | null } = {}) => {
@@ -1163,6 +1166,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       }),
 
     listMemos: (params: {
+      scope?: MemoListScope;
       notebookId?: string | null;
       includeTotal?: boolean;
       includeDescendants?: boolean;
@@ -1175,6 +1179,8 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       limit?: number;
     }) => {
       const search = new URLSearchParams();
+
+      if (params.scope) search.set("scope", params.scope);
 
       if (params.notebookId) {
         search.set("notebookId", params.notebookId);
@@ -1424,6 +1430,11 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         body: JSON.stringify(payload),
       }),
 
+    openTablePage: (memoId: string, recordId: string) =>
+      request<{ memo: MemoDetail }>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/page`, {
+        method: "POST", body: JSON.stringify({ recordId }),
+      }),
+
     getTableForm: (memoId: string) =>
       request<{ form: TableFormSettings | null }>(`/api/v1/memos/${encodeURIComponent(memoId)}/form`),
 
@@ -1464,6 +1475,15 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       request<{ editSession: MemoEditSession }>(`/api/v1/memos/${encodeURIComponent(memoId)}/edit-sessions`, {
         method: "POST",
         body: JSON.stringify({}),
+      }),
+
+    tableFunctions: () => request<{ functions: import("@edgeever/shared").TableFunction[] }>("/api/v1/table-functions"),
+    publishTableFunction: (fn: import("@edgeever/shared").TableFunction) =>
+      request<{ published: import("@edgeever/shared").TableFunction }>("/api/v1/table-functions", { method: "POST", body: JSON.stringify(fn) }),
+
+    tablePropertyHistory: (memoId: string, payload: { since?: number; through: number; after?: import("@edgeever/shared").TableHistoryCursor }) =>
+      request<import("@edgeever/shared").TableHistoryPage>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/history`, {
+        method: "POST", body: JSON.stringify(payload),
       }),
 
     tableRecordChanges: (memoId: string, payload: { since: number; through?: number; after?: import("@edgeever/shared").TableChangeCursor }) =>

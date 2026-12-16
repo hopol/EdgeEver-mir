@@ -12,7 +12,7 @@ import {
   markdownToDoc,
   normalizeTags,
   parseTableDocument,
-  TABLE_VIEW_SCHEMA_VERSION,
+  TABLE_ENGINE_SCHEMA_VERSION,
 } from "@edgeever/shared";
 import { POSTER_RENDER_EVENTS_PATH } from "@edgeever/shared/poster-render-events";
 import { Hono } from "hono";
@@ -113,6 +113,7 @@ import { registerMemoRoutes } from "./memo-routes";
 import { registerScheduledTaskRoutes } from "./scheduled-task-routes";
 import { registerConnectorRoutes } from "./connector-routes";
 import { registerWorkspaceExtensionRoutes } from "./workspace-extension-routes";
+import { registerVideoResolveRoutes } from "./video-resolve-routes";
 import { registerBackupRoutes } from "./backup-routes";
 import { registerMcpRoutes } from "./mcp-routes";
 import { executeWorkspaceTool } from "./mcp-tool-executor";
@@ -145,6 +146,7 @@ import { registerMemoShareRoutes, registerPublicShareRoutes } from "./share-rout
 import { registerInternalShareRoutes } from "./internal-share-routes";
 import { registerPublicTableFormRoutes, registerTableFormRoutes } from "./table-form-routes";
 import { registerPublicPendingResourceRoutes } from "./pending-resource-routes";
+import { registerPublicResourceDownloadRoutes } from "./resource-download-routes";
 import {
   deleteStoredObjects,
   getActiveObjectStorageConfig,
@@ -251,11 +253,13 @@ app.get("/api/release", (c) => c.json(releaseSummary));
 const getAppliedMigration = async (env: Bindings) => {
   try {
     const row = await env.storage.db
-      .prepare(`SELECT name FROM ${env.storage.diagnostics.migrationTable} ORDER BY name DESC LIMIT 1`)
-      .first<{ name?: string }>();
-    return row?.name?.match(/^(\d+)/)?.[1] ?? row?.name ?? "unknown";
+      .prepare(`SELECT MAX(name) AS name, COUNT(CASE WHEN name IN
+        ('0119_table_property_history.sql','0120_table_functions.sql','0121_table_history_deletion_cycles.sql','0122_table_history_restorations.sql')
+        THEN 1 END) AS table_migrations FROM ${env.storage.diagnostics.migrationTable}`)
+      .first<{ name?: string; table_migrations: number }>();
+    return { migration: row?.name?.match(/^(\d+)/)?.[1] ?? row?.name ?? "unknown", supportsV4: row?.table_migrations === 4 };
   } catch {
-    return "unknown";
+    return { migration: "unknown", supportsV4: false };
   }
 };
 
@@ -290,11 +294,12 @@ app.get("/api/health", async (c) => {
   }
 
   const runtime = c.env.EDGE_EVER_RUNTIME ?? "cloudflare-workers";
+  const { migration, supportsV4 } = await getAppliedMigration(c.env);
 
   return c.json({
     ok: true,
     name: "edgeever",
-    tableSchemaVersion: TABLE_VIEW_SCHEMA_VERSION,
+    tableSchemaVersion: supportsV4 ? TABLE_ENGINE_SCHEMA_VERSION : 3,
     runtime,
     ...(runtime === "self-hosted-bun"
       ? {
@@ -306,7 +311,7 @@ app.get("/api/health", async (c) => {
     build: INSTANCE_BUILD_ID.slice(0, 12),
     deployment: resolveInstanceDeploymentMetadata(c.env),
     deploymentVersionCreatedAt: resolveDeploymentVersionCreatedAt(c.env),
-    migration: await getAppliedMigration(c.env),
+    migration,
     storage: {
       database: c.env.storage.diagnostics.database,
       resources: c.env.storage.diagnostics.resources,
@@ -322,6 +327,7 @@ registerPublicShareRoutes(app, { isDemoMode: (...args) => isDemoMode(...args) })
 registerPublicNotebookShareRoutes(app, { isDemoMode: (...args) => isDemoMode(...args) });
 registerPublicTableFormRoutes(app, { isDemoMode: (...args) => isDemoMode(...args) });
 registerPublicPendingResourceRoutes(app);
+registerPublicResourceDownloadRoutes(app);
 registerPublicPublishImageRoutes(app, { isDemoMode: (...args) => isDemoMode(...args) });
 
 registerAuthRoutes(app, {
@@ -421,6 +427,7 @@ registerSyncRoutes(app, {
 registerSharedTableRoutes(app);
 registerImportRoutes(app);
 registerTagRoutes(app);
+registerVideoResolveRoutes(app);
 registerPosterRenderRoutes(app);
 registerPluginDistributionRoutes(app);
 registerScheduledTaskRoutes(app);
@@ -1080,6 +1087,7 @@ const resetDemoData = async (
       db.prepare(`DELETE FROM memo_shares`),
       db.prepare(`DELETE FROM notebook_shares`),
       db.prepare(`DELETE FROM pending_resources`),
+      db.prepare(`DELETE FROM resource_download_tokens`),
       db.prepare(`DELETE FROM mobile_sync_changes`),
       db.prepare(`DELETE FROM memo_search_documents`),
       db.prepare(`DELETE FROM resources`),
@@ -1098,6 +1106,8 @@ const resetDemoData = async (
              note_prose_palette = NULL,
              note_prose_custom_css = NULL,
              note_prose_custom_colors = NULL,
+             note_prose_code_collapse_style = NULL,
+             note_prose_code_collapse_min_lines = NULL,
              updated_at = ?`
       ).bind(now),
     ];

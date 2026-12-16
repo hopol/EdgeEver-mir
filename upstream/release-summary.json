@@ -1,38 +1,55 @@
 {
-  "version": "2.52.0",
+  "version": "2.57.0",
   "changes": {
     "en-US": [
-      "Render standalone note links as visual reference cards in the editor, with automatic target validity checks on insertion and load.",
-      "Added multi-select mode and batch delete to the attachment manager, including select-all for the current filter and clear completion feedback.",
-      "Added a startup default notebook setting in General settings on Web, desktop, and Android to open All Notes, the last opened notebook, or a specific notebook. Thanks to @sivdead (#1022).",
-      "Preserved leading indentation when pressing Enter inside code blocks for smoother multi-line code editing.",
-      "Fixed whiteboard saves creating redundant whiteboard.excalidraw files in the attachment manager by hiding internal snapshots and pruning unreferenced history.",
-      "Fixed desktop TODO Reminders reading stale IndexedDB caches instead of the desktop SQLite database, restoring full task lists and completion toggles.",
-      "Improved poster preview image rendering to save crisp previews up to 1920px on the longest edge while staying within the 4 MiB size limit.",
-      "Fixed Antigravity ACP login timeouts on Linux GNOME desktops by forwarding GNOME manual system proxy settings. Thanks to @renduoduo0725 (#1032).",
-      "Fixed a visual focus artifact on the left edge of the rounded note title input."
+      "Added image attachments to mind-map nodes on Web and desktop (supporting text-and-image or image-only nodes) with public share rendering, memo duplication, and PNG/SVG export.",
+      "Added embedded video playback on Web and desktop when pasting Bilibili (including b23.tv short links), YouTube, or direct .mp4/.webm video URLs, with options to open externally or revert to a plain link.",
+      "Converted pasted Excel and WPS spreadsheet selections into editable or Markdown tables in rich-text and source editors instead of uploading clipboard snapshot images.",
+      "Added memo resource reading (read_resource) and scoped temporary download links (create_resource_download_url) for MCP and AI companion tools so agents can inspect images and text attachments or fetch large files securely (includes a new database migration; back up before upgrading).",
+      "Added left-edge swipe-back navigation in iOS note detail views and expanded the iOS client to all 9 UI languages.",
+      "Added Android clipping support for WeChat multi-image picture posts, extracting captions and images in order while automatically rehosting WeChat CDN images as note attachments.",
+      "Improved Android login error diagnostics to distinguish DNS failures, connection refused, TLS certificate errors, connection resets, timeouts, and cleartext HTTP blocks.",
+      "Fixed keyboard ArrowUp scrolling in the Web and desktop \"/\" command menu and \"@\" note-link picker so a stationary mouse pointer no longer pulls selection back to the bottom.",
+      "Added desktop support for the new Antigravity CLI release format from the official ACP registry across macOS, Linux, and Windows, fixing managed adapter installation and updates. Thanks to @renduoduo0725 (#1088)."
     ],
     "zh-CN": [
-      "编辑器支持将独立成行的笔记链接渲染为可视化引用卡片，并在插入与加载时自动校验目标笔记的有效性。",
-      "附件管理新增多选模式与批量删除功能，支持全选当前筛选结果并在删除后给出清晰的状态反馈。",
-      "Web、桌面端和 Android 的「设置 → 常规」新增启动默认笔记本选项，支持默认打开全部笔记、上次打开的笔记本或指定笔记本。感谢 @sivdead（#1022）。",
-      "代码块编辑支持按回车自动延续上一行的前导缩进，提升多行代码输入体验。",
-      "修复白板保存产生大量重复 whiteboard.excalidraw 并在附件管理中刷屏的问题，隐藏白板内部快照并自动清理未引用的旧快照。",
-      "修复桌面端「待办提醒」误读陈旧 IndexedDB 缓存导致待办数量不完整且无法勾选完成的问题，改为直接扫描桌面端 SQLite 笔记库。",
-      "优化海报预览图保存策略，在不超过 4 MiB 体积上限的前提下优先生成最高 1920px 的高清预览图。",
-      "修复 Linux GNOME 桌面环境下 Antigravity ACP 无法读取系统手动代理配置导致登录超时的问题。感谢 @renduoduo0725（#1032）。",
-      "修复点击笔记标题栏聚焦时圆角左侧出现黑色竖条伪影的样式问题。"
+      "Web 与桌面端的思维导图节点支持附带图片（支持图文混排或纯图片节点），并同步支持公开分享渲染、导图复制及 PNG/SVG 离线导出。",
+      "Web 与桌面端笔记编辑器支持粘贴 B 站（含 b23.tv 短链）、YouTube 及直链视频（.mp4 / .webm）并转为内嵌播放器直接播放，同时保留外部打开与还原普通链接入口。",
+      "优化富文本与 Markdown 源码编辑器粘贴体验，从 Excel 或 WPS 复制单元格粘贴时自动转换为可编辑表格或 Markdown 表格，不再误传为图片快照。",
+      "MCP 与 AI 伴读工具新增笔记附件读取（read_resource）与临时下载链接（create_resource_download_url）能力，支持直接读取图片与文本附件或生成带权限校验的限时下载链接（包含新数据库迁移，升级前建议先备份）。",
+      "iOS 客户端新增笔记详情页左边缘右滑返回手势，并将界面语言完整扩展至全部 9 种语言（简体中文、繁體中文、English、日本語、Polski、Русский、Español、Deutsch、Français）。",
+      "Android 端剪藏支持微信公众号「多图贴图消息（小绿书）」，可按顺序提取全部图片与配文并自动下载转存微信图片为笔记附件。",
+      "改进 Android 端登录错误诊断，细化区分域名解析失败、连接拒绝、TLS 证书错误、连接重置、超时与明文 HTTP 拦截等常见网络异常提示。",
+      "修复 Web 与桌面端编辑器中「/」命令菜单与「@」笔记引用列表使用方向键上翻滚动时，静止鼠标指针导致选中项跳回底部的问题。",
+      "修复桌面端托管 Antigravity ACP 适配器对官方 ACP Registry 新版 CLI 分发格式的支持，兼容 macOS/Linux 压缩包与 Windows 可执行文件安装及自动更新。感谢 @renduoduo0725（#1088）。"
     ],
     "ja": [
-      "エディターで独立した行のノートリンクを視覚的な参照カードとして表示し、挿入時および読み込み時にリンク先の有効性を自動検証するようになりました。",
-      "添付ファイル管理に複数選択モードと一括削除機能を追加し、現在のフィルター結果の全選択や明確な完了フィードバックに対応しました。",
-      "Web・デスクトップ・Android の一般設定に起動時のデフォルトノートブック設定を追加し、すべてのノート・前回開いたノートブック・指定ノートブックから選べるようになりました。@sivdead（#1022）に感謝します。",
-      "コードブロック内で Enter キーを押した際に前の行のインデントを自動で引き継ぐようになり、複数行コードの編集が快適になりました。",
-      "ホワイトボードの保存時に重複した whiteboard.excalidraw が添付ファイル管理に表示される問題を修正し、内部スナップショットの非表示化と未参照履歴の自動クリーンアップに対応しました。",
-      "デスクトップ版の TODO リマインダーが古い IndexedDB キャッシュを参照して件数不足や完了チェック不可になる問題を修正し、SQLite データベースを直接スキャンするようにしました。",
-      "ポスターのプレビュー画像保存処理を改善し、4 MiB の上限内で長辺最大 1920px の高解像度プレビューを優先生成するようにしました。",
-      "Linux GNOME デスクトップ環境で GNOME の手動システムプロキシ設定を Antigravity ACP に引き継ぐようにし、ログインタイムアウトを修正しました。@renduoduo0725（#1032）に感謝します。",
-      "ノートタイトル欄にフォーカスした際、角丸の左端に黒い縦線が表示される表示崩れを修正しました。"
+      "Web・デスクトップ版のマインドマップノードに画像を添付できるようになり（テキスト併用・画像のみ対応）、公開共有表示、複製、PNG/SVG書き出しに対応しました。",
+      "Web・デスクトップ版エディタでBilibili（b23.tv短縮URL対応）、YouTube、直リンク動画（.mp4 / .webm）の埋め込み再生に対応し、外部ブラウザで開く・通常リンクに戻す操作も用意しました。",
+      "ExcelやWPSからコピーしたセルを貼り付ける際、画像スナップショットとしてアップロードせず、編集可能な表やMarkdownテーブルへ自動変換するようにしました。",
+      "MCPおよびAIコンパニオンでノート添付ファイルの読み取り（read_resource）と期限付きダウンロードURL生成（create_resource_download_url）に対応しました（新しいデータベースマイグレーションが含まれるため、アップグレード前のバックアップを推奨します）。",
+      "iOSアプリでノート詳細画面の左端スワイプ戻るに対応し、UI言語を全9言語へ拡張しました。",
+      "Android版のWebクリップでWeChat複数画像投稿に対応し、画像とキャプションを順に抽出して画像をノート添付ファイルとして自動保存するようにしました。",
+      "Android版のログインエラー分類を改善し、DNS解決失敗、接続拒否、TLS証明書エラー、接続リセット、タイムアウト、平文HTTPブロックを分かりやすく案内するようにしました。",
+      "Web・デスクトップ版エディタの「/」コマンドメニューや「@」ノート参照一覧で上矢印キーによるスクロール時、静止したカーソルに選択が引き戻される不具合を修正しました。",
+      "デスクトップ版の管理対象Antigravity ACPアダプタが公式ACPレジストリの新しいCLI配布形式（macOS・Linux・Windows）に対応し、インストールと自動更新の失敗を修正しました（@renduoduo0725、#1088）。"
+    ]
+  },
+  "appStoreChanges": {
+    "en-US": [
+      "Added left-edge swipe-back navigation in note detail views and expanded the iOS app to all 9 UI languages.",
+      "Added MCP and AI companion support for reading note images and text attachments and generating scoped temporary download links.",
+      "Added mind-map node image attachments, embedded Bilibili/YouTube/direct video playback, and spreadsheet table paste conversion on Web and macOS."
+    ],
+    "zh-CN": [
+      "笔记详情页新增左边缘右滑返回手势，并将界面语言完整扩展至全部 9 种语言（简体中文、繁體中文、English、日本語、Polski、Русский、Español、Deutsch、Français）。",
+      "MCP 与 AI 伴读工具新增笔记图片与文本附件读取以及限时下载链接能力。",
+      "Web 与 macOS 端新增思维导图节点插图、B 站/YouTube/直链视频内嵌播放，以及表格复制自动转换为可编辑表格。"
+    ],
+    "ja": [
+      "ノート詳細画面で左端からのスワイプ戻るに対応し、UI言語を全9言語へ拡張しました。",
+      "MCPおよびAIコンパニオンでノート添付画像・テキストの読み取りと期限付きダウンロードURL生成に対応しました。",
+      "WebおよびmacOS版でマインドマップノードの画像添付、Bilibili・YouTube・直リンク動画の埋め込み再生、表データの自動テーブル変換に対応しました。"
     ]
   }
 }

@@ -36,9 +36,11 @@ import { clearMobileMemoDraft, readMobileMemoDraft, type MobileMemoDraft } from 
 import {
   readMobileImageCompressionEnabled,
   readMobileShowDescendantNotes,
+  readMobileTapBodyToEdit,
   readMobileMemoListDensity,
   writeMobileImageCompressionEnabled,
   saveMobileShowDescendantNotes,
+  writeMobileTapBodyToEdit,
   writeMobileMemoListDensity,
   type MobileMemoListDensity,
   readMobileStartupNotebookState,
@@ -141,6 +143,7 @@ type MemoView = "notebook" | "trash";
 type RichEditingSession = {
   draft: MobileMemoDraft | null;
   initialFocus: "body" | "title";
+  initialBodyTargetJson?: string | null;
   memo: MemoDetail;
 };
 type MobileMemoListCacheSnapshot = Array<[QueryKey, InfiniteData<ListMemosResponse> | undefined]>;
@@ -206,6 +209,7 @@ export const WorkspaceScreen = ({
   // Null until the stored value loads, so lists never flash the wrong notebook scope.
   const [showDescendantNotes, setShowDescendantNotes] = useState<boolean | null>(null);
   const [showDescendantNotesSaveFailed, setShowDescendantNotesSaveFailed] = useState(false);
+  const [tapBodyToEditEnabled, setTapBodyToEditEnabled] = useState(false);
   const [selectedMemoId, setSelectedMemoId] = useState<string | null>(null);
   const [imageShareFromList, setImageShareFromList] = useState(false);
   const [searchText, setSearchText] = useState("");
@@ -563,7 +567,11 @@ export const WorkspaceScreen = ({
     return pending;
   }, []);
 
-  const openRichEditor = useCallback((memo: MemoDetail, initialFocus: "body" | "title" = "body") => {
+  const openRichEditor = useCallback((
+    memo: MemoDetail,
+    initialFocus: "body" | "title" = "body",
+    initialBodyTargetJson: string | null = null,
+  ) => {
     if (hasDiagramDocumentMarker(memo.contentMarkdown)) {
       Alert.alert(
         getMobileCatalog(resolvedLocale).mobile.workspace.diagramReadOnly,
@@ -576,7 +584,7 @@ export const WorkspaceScreen = ({
     beginEditorStartup();
     const open = (draft: MobileMemoDraft | null) => {
       memoDraftPrefetchRef.current.delete(memo.id);
-      setRichEditingSession({ draft, initialFocus, memo });
+      setRichEditingSession({ draft, initialFocus, initialBodyTargetJson, memo });
     };
     if (memoDraftValueRef.current.has(memo.id)) {
       open(memoDraftValueRef.current.get(memo.id) ?? null);
@@ -938,6 +946,11 @@ export const WorkspaceScreen = ({
         setShowDescendantNotes(enabled);
       }
     });
+    readMobileTapBodyToEdit().then((enabled) => {
+      if (mounted) {
+        setTapBodyToEditEnabled(enabled);
+      }
+    });
 
     return () => {
       mounted = false;
@@ -976,6 +989,11 @@ export const WorkspaceScreen = ({
     const result = await saveMobileShowDescendantNotes(enabled);
     setShowDescendantNotes(result.value);
     setShowDescendantNotesSaveFailed(!result.saved);
+  };
+
+  const handleTapBodyToEditChange = (enabled: boolean) => {
+    setTapBodyToEditEnabled(enabled);
+    void writeMobileTapBodyToEdit(enabled).catch(() => undefined);
   };
 
   const optimisticallyRemoveMemoIds = async (memoIds: string[]): Promise<MobileMemoListCacheSnapshot> => {
@@ -1043,7 +1061,7 @@ export const WorkspaceScreen = ({
   });
 
   const localUpdateMemoMutation = useMutation({
-    mutationFn: async ({ memo, payload }: { memo: MemoDetail; payload: MobileMemoUpdatePayload }) => {
+    mutationFn: async ({ localOnly = false, memo, payload }: { localOnly?: boolean; memo: MemoDetail; payload: MobileMemoUpdatePayload }) => {
       const syncBaseMemo = await resolveLocalMemo(dataScope, memo.id) ?? memo;
       const optimisticMemo = createOptimisticMemo(syncBaseMemo, payload);
       const queuePayload = {
@@ -1056,10 +1074,10 @@ export const WorkspaceScreen = ({
         tags: optimisticMemo.tags,
       };
 
-      // Online-first: push immediately when the instance is reachable so common
-      // edits never sit in "待同步". Fall back to the durable outbox only when
-      // the network or server cannot accept the write right now.
-      if (client && !syncBaseMemo.id.startsWith("local:")) {
+      // Online-first in the foreground so common edits never sit in "待同步".
+      // Background flushes pass `localOnly: true` to persist durably to SQLite
+      // and the outbox first without risking process termination mid-HTTP.
+      if (!localOnly && client && !syncBaseMemo.id.startsWith("local:")) {
         try {
           const editSessionResponse = payload.contentMarkdown !== undefined
             ? await client.createMemoEditSession(syncBaseMemo.id)
@@ -1093,12 +1111,14 @@ export const WorkspaceScreen = ({
           const message = getMobileSyncErrorMessage(error);
 
           if (isMobileSyncConflictError(error)) {
+            await upsertLocalMemo(dataScope, optimisticMemo);
             await queueMobileMemoUpdate(syncQueueScope, queuePayload);
             await markMobileMemoUpdateConflict(syncQueueScope, syncBaseMemo.id, message);
             await refreshSyncQueueItems();
             return optimisticMemo;
           }
 
+          await upsertLocalMemo(dataScope, optimisticMemo);
           await queueMobileMemoUpdate(syncQueueScope, queuePayload);
           if (!shouldQueueMobileMemoSaveError(error)) {
             await markMobileMemoUpdateError(syncQueueScope, syncBaseMemo.id, message);
@@ -1109,6 +1129,7 @@ export const WorkspaceScreen = ({
         }
       }
 
+      await upsertLocalMemo(dataScope, optimisticMemo);
       await queueMobileMemoUpdate(syncQueueScope, queuePayload);
       await refreshSyncQueueItems();
       return optimisticMemo;
@@ -1489,6 +1510,8 @@ export const WorkspaceScreen = ({
           showDescendantNotes={showDescendantNotes ?? true}
           showDescendantNotesSaveFailed={showDescendantNotesSaveFailed}
           onShowDescendantNotesChange={(enabled) => void handleShowDescendantNotesChange(enabled)}
+          tapBodyToEditEnabled={tapBodyToEditEnabled}
+          onTapBodyToEditChange={handleTapBodyToEditChange}
           startupNotebook={{
             preference: startupNotebookPreference,
             notebooks: notebooksQuery.data?.notebooks,
@@ -1531,6 +1554,7 @@ export const WorkspaceScreen = ({
         onShare={(memo) => shareMemoMutation.mutate(memo)}
         syncError={selectedMemoSyncError}
         syncStatus={selectedMemoSyncStatus}
+        tapBodyToEditEnabled={tapBodyToEditEnabled}
         updateMutation={localUpdateMemoMutation}
         visible={Boolean(selectedMemoId)}
       />
