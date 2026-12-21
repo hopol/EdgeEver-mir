@@ -1,5 +1,5 @@
-commit=ec9dba6a1cef53110d89f00bb4b2662919a4e373
-timestamp=2026-12-16T13:01:37Z
+commit=23adf213efda2a1b236c212a168e2f002a7015db
+timestamp=2026-12-21T08:11:30Z
 upstream_url=https://github.com/tianma-if/edgeever
 upstream_branch=main
-version=2.57.0
+version=2.69.0

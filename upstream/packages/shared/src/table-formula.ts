@@ -1,6 +1,6 @@
 import { tableFieldHistory, type TableHistory } from "./table-history";
 import type { TableField, TableRecord } from "./table";
-import { isCalendarDate } from "./table-view";
+import { isOptionList, isCalendarDate } from "./table-view";
 
 export function isTableTimestamp(value: unknown): value is string {
   return typeof value === "string" && isCalendarDate(value.slice(0, 10))
@@ -19,7 +19,7 @@ export const formulaBinaryOps = [
 ] as const;
 export type FormulaBinaryOp = typeof formulaBinaryOps[number];
 export const engineOnlyFormulaOps = new Set<string>([
-  "not", "abs", "neq", "lt", "lte", "gt", "gte", "and", "or", "daysBetween", "concat",
+  "in", "notIn", "not", "abs", "neq", "lt", "lte", "gt", "gte", "and", "or", "daysBetween", "concat",
 ]);
 export type TableFunction = { name: string; version: number; parameters: string[]; body: Formula };
 export type Formula = FormulaValue
@@ -29,6 +29,7 @@ export type Formula = FormulaValue
   | { triggerTime: true }
   | { today: true }
   | { variable: string }
+  | { op: "in" | "notIn"; value: Formula; values: string[] }
   | { op: FormulaUnaryOp; value: Formula }
   | { op: "if"; condition: Formula; yes: Formula; no: Formula }
   | { op: FormulaBinaryOp; left: Formula; right: Formula };
@@ -59,6 +60,7 @@ export function validFormulaShape(root: unknown): boolean {
     if ("history" in node) return keys("history", "fieldId", "match");
     if ("field" in node) return keys("field", "previous");
     if ("today" in node || "triggerTime" in node || "variable" in node) return Object.keys(node).length === 1;
+    if (node.op === "in" || node.op === "notIn") return keys("op", "value", "values") && isOptionList(node.values) && child(node.value);
     if (formulaUnaryOps.some(op => op === node.op)) return keys("op", "value") && child(node.value);
     if (node.op === "if") return keys("op", "condition", "yes", "no") && child(node.condition) && child(node.yes) && child(node.no);
     return formulaBinaryOps.some(op => op === node.op) && keys("op", "left", "right") && child(node.left) && child(node.right);
@@ -169,7 +171,7 @@ export function checkCalculationTypes(fields: TableField[], computed: Record<str
   let automation = false;
   function fieldKind(id: string): Kind {
     const field = byId.get(id);
-    if (!field || field.type === "attachment") throw new Error(`${location}: ${field?.name ?? id}`);
+    if (!field || field.type === "attachment" || field.type === "multiSelect") throw new Error(`${location}: ${field?.name ?? id}`);
     if (field.type === "checkbox") return "boolean";
     if (field.type === "number" || field.type === "date" || field.type === "datetime") return field.type;
     return "string";
@@ -214,6 +216,13 @@ export function checkCalculationTypes(fields: TableField[], computed: Record<str
       return found;
     }
     if ("value" in node) {
+      if ("values" in node) {
+        const ref = node.value;
+        if (!ref || typeof ref !== "object" || !("field" in ref) || byId.get(ref.field)?.type !== "select"
+          || !isOptionList(node.values)) throw new Error(location + ": Invalid select condition");
+        types(ref);
+        return ["boolean"];
+      }
       if (node.op === "empty") {
         types(node.value);
         return ["boolean"];
@@ -311,7 +320,9 @@ export function evaluateFormula(expression: Formula, row: TableRecord, computed:
     }
     if ("history" in node) {
       const events = tableFieldHistory(history ?? { events: [], deleted: [] }, row.id, node.fieldId);
-      const render = (value: TableRecord["cells"][string]) => Array.isArray(value) ? value.map(file => file.filename).join(", ") : String(value ?? "");
+      const render = (value: TableRecord["cells"][string]) => Array.isArray(value)
+        ? value.map(item => typeof item === "string" ? item : item.filename).join(", ")
+        : String(value ?? "");
       if (node.history === "CHANGE_COUNT") return events.length;
       if (node.history === "HISTORY_LOG") return events.map(item => item.occurredAt + "  " + render(item.oldValue) + " → " + render(item.newValue)).join("\n");
       if (node.history === "STATUS_PATH") return events.length ? [events[0]!.oldValue, ...events.map(item => item.newValue)].filter(value => value !== null && value !== "").map(render).join(" → ") : "";
@@ -360,6 +371,7 @@ export function evaluateFormula(expression: Formula, row: TableRecord, computed:
     }
     if ("value" in node) {
       const value = read(node.value);
+      if ("values" in node) return node.values.length > 0 && node.values.includes(String(value ?? "")) === (node.op === "in");
       if (node.op === "empty") return value === null || value === "";
       if (node.op === "not") {
         if (typeof value !== "boolean") throw new Error("Expected a boolean for not");
@@ -444,7 +456,7 @@ export function applyTableRules(fields: TableField[], rules: TableRule[], comput
         continue;
       }
       const field = fields.find(item => item.id === action.field);
-      if (!field || Object.hasOwn(computed, field.id) || field.type === "attachment") throw new Error(`Invalid target: ${action.field}`);
+      if (!field || Object.hasOwn(computed, field.id) || field.type === "attachment" || field.type === "multiSelect") throw new Error(`Invalid target: ${action.field}`);
       const expected = field.type === "checkbox" ? "boolean" : field.type === "number" ? "number" : "string";
       if (value !== null && value !== "" && ((field.type === "datetime" && !isTableTimestamp(value)) || (field.type === "date" && !isCalendarDate(value)))) {
         throw new Error(`Invalid ${field.type} value for ${field.name}`);
