@@ -1,58 +1,43 @@
 {
-  "version": "2.75.2",
+  "version": "2.84.1",
   "changes": {
     "en-US": [
-      "Debounce memo list search and update editor search highlights incrementally via ProseMirror plugin state to eliminate typing lag.",
-      "Avoid redundant EditorPane re-renders on selection or transaction updates and throttle repeated desktop resource cache-failure logs. Thanks to @iceyy-y (#1250).",
-      "Reduce Cloudflare D1 reads for MCP shared table pagination, polling, and batch record updates. Thanks to @TMGT (#1236).",
-      "Resolve Windows dsh.cmd shims directly without cmd.exe so DeepSeek Harness CLI is detected and launched reliably on Windows.",
-      "Preserve anti-aliased alpha channels in macOS menu bar tray template icons for sharper rendering on Retina displays.",
-      "Surface actionable guidance when Windows antivirus software blocks the desktop sidecar with EPERM, and update Windows preview documentation.",
-      "Save downloaded Android gallery media into DCIM/EdgeEver and transcode static WebP/AVIF images for broader system gallery compatibility.",
-      "Prevent chunk load errors and tool routes from getting stuck in safe startup mode on Web and Desktop.",
-      "Gate third-party OSS settings UI by instance policy and enforce public sharing and quota checks for built-in publish-image hosting.",
-      "Display the user avatar in the sidebar profile, streamline the account info card, and move the cloud trial purchase entry to the sidebar footer."
+      "Fix whiteboard scenes being cleared or falsely reporting save conflicts when switching notes.",
+      "Fix multi-attachment alignment when scrolling cells in low-height structured tables. Thanks to @QifUI (#1398).",
+      "Prevent the notebook sidebar from jumping back to the selected notebook when the list refreshes in the background. Thanks to @sivdead (#1396).",
+      "Keep narrow desktop windows from switching into the standalone mobile editor layout.",
+      "Accept legacy first-page table property history cursors during backup exports for older desktop clients. Thanks to @Bivectorfoil (#1357).",
+      "Soften dark charcoal buttons, controls, and surface colors across the Android and iOS apps.",
+      "Restore the green update indicator dots in Android settings."
     ],
     "zh-CN": [
-      "为笔记列表搜索增加防抖，并将编辑器搜索高亮改为通过 ProseMirror 插件状态增量更新，消除搜索输入卡顿。",
-      "避免选区或事务更新时触发多余的编辑器重渲染，并对桌面端远端资源缓存失败日志进行节流。感谢 @iceyy-y（#1250）。",
-      "优化 MCP 共享多维表格的分页、轮询与批量记录更新查询，大幅降低 Cloudflare D1 读取行数。感谢 @TMGT（#1236）。",
-      "修复 Windows 下仅存在 dsh.cmd 时 DeepSeek Harness CLI 被误报为未安装的问题，并直接解析垫片启动而无需经过 cmd.exe。",
-      "保留 macOS 菜单栏托盘模板图标的抗锯齿透明通道，解决 Retina 屏幕下图标边缘锯齿和发虚问题。",
-      "在 Windows 杀毒软件拦截桌面端本地服务（EPERM）时提供可操作的排查提示，并同步更新 Windows 预览版文档。",
-      "修复 Android 端保存图片和视频至系统相册的路径（保存至 DCIM/EdgeEver），并将静态 WebP/AVIF 图片转码以提升相册兼容性。",
-      "修复 Web 与桌面端因脚本分片加载失败或停留在工具路由时陷入安全启动模式的问题。",
-      "按实例策略与套餐限制控制第三方 OSS 对象存储设置入口，并补全内置公开图床的分享权限与配额校验。",
-      "在侧边栏个人入口展示用户头像、精简账号信息卡片，并将云端试用购买入口移至侧边栏底部。"
+      "修复切换白板笔记时因组件卸载导致画布内容被清空或误报保存冲突的问题。",
+      "修复多维表格默认低行高下多附件单元格滚动浏览显示错位的问题。感谢 @QifUI（#1398）。",
+      "修复后台刷新笔记本列表时左侧目录栏自动滚回当前选中项的问题。感谢 @sivdead（#1396）。",
+      "修复桌面端窄窗口宽度下误进入独立移动端编辑器模式的问题。",
+      "修复备份接口遇到旧版桌面端传入的 tablePropertyHistory 首页游标时报错的问题。感谢 @Bivectorfoil（#1357）。",
+      "柔和化移动端（Android 与 iOS）深炭灰按钮、控件及表面配色。",
+      "修复 Android 端设置页更新提示绿点颜色异常的问题。"
     ],
     "ja": [
-      "メモ一覧の検索にデバウンスを導入し、エディターの検索ハイライトを ProseMirror プラグイン状態で差分更新するようにして入力時のカクつきを解消しました。",
-      "選択変更やトランザクション更新時の不要なエディター再描画を防ぎ、デスクトップ版のリソースキャッシュ失敗ログをスロットリングしました。@iceyy-y（#1250）に感謝します。",
-      "MCP 共有テーブルのページネーション・ポーリング・一括レコード更新における Cloudflare D1 の読み取り数を大幅に削減しました。@TMGT（#1236）に感謝します。",
-      "Windows で dsh.cmd のみが存在する場合に DeepSeek Harness CLI が未インストールと誤判定される問題を修正し、cmd.exe を介さず直接起動できるようにしました。",
-      "macOS メニューバーのトレイテンプレートアイコンでアンチエイリアス付きアルファチャンネルを保持し、Retina ディスプレイでの表示を鮮明にしました。",
-      "Windows のセキュリティソフトによりデスクトップのサイドカー起動が EPERM でブロックされた場合に具体的な対処案内を表示し、Windows プレビュー版ドキュメントを更新しました。",
-      "Android でダウンロードした画像・動画を DCIM/EdgeEver に保存するようにし、静止 WebP/AVIF 画像を変換してシステムギャラリーとの互換性を改善しました。",
-      "Web およびデスクトップ版でチャンク読み込みエラーやツールルート滞在時にセーフ起動モードから抜け出せなくなる問題を修正しました。",
-      "インスタンスポリシーとプランに応じてサードパーティ OSS 設定 UI を制御し、内蔵公開画像ホスティングの共有権限およびクォータ検証を強化しました。",
-      "サイドバーのプロフィールにユーザーアバターを表示し、アカウント情報カードを整理するとともに、クラウド試用の購入リンクをサイドバー下部へ移動しました。"
+      "ノート切り替え時にホワイトボードの内容が消去されたり、誤って保存競合が報告されたりする問題を修正しました。",
+      "低行高のデータベーステーブルで複数添付ファイルをスクロールした際に表示がずれる問題を修正しました。",
+      "ノートブック一覧のバックグラウンド更新時に、サイドバーが選択中の項目へ自動的にスクロールバックしないように修正しました。",
+      "デスクトップの狭いウィンドウ幅で誤ってモバイル単独エディタレイアウトに切り替わる問題を修正しました。",
+      "旧デスクトップクライアントからのバックアップ時に、テーブルプロパティ履歴の先頭ページカーソルを受け入れるよう修正しました。",
+      "モバイルアプリ（Android・iOS）のダークチャコール調ボタン、コントロール、背景色を柔らかく調整しました。",
+      "Android の設定画面におけるアップデート通知の緑色ドット表示を修正しました。"
     ]
   },
   "appStoreChanges": {
     "en-US": [
-      "Improve note search and editor responsiveness by reducing redundant re-renders and incremental search highlighting.",
-      "Reduce database reads for MCP shared table operations and refine storage and sharing policy checks.",
-      "Refine account profile display and improve overall stability."
+      "Soften dark charcoal colors across buttons, controls, and surfaces for a cleaner, more comfortable look."
     ],
     "zh-CN": [
-      "优化笔记搜索与编辑器响应速度，减少多余重渲染并采用增量搜索高亮。",
-      "优化 MCP 共享多维表格查询性能，并完善存储与分享策略校验。",
-      "优化账号资料展示并提升整体稳定性。"
+      "柔和化按钮、控件与表面区域的深炭灰配色，提升整体视觉层次与舒适度。"
     ],
     "ja": [
-      "不要な再描画の削減と検索ハイライトの差分更新により、メモ検索およびエディターの応答性を改善しました。",
-      "MCP 共有テーブル操作のデータベース読み取りを削減し、ストレージおよび共有ポリシーの検証を改善しました。",
-      "アカウントプロフィールの表示を改善し、全体的な安定性を向上させました。"
+      "ボタン、コントロール、背景面のダークチャコール配色を柔らかく調整し、見やすさを向上しました。"
     ]
   }
 }

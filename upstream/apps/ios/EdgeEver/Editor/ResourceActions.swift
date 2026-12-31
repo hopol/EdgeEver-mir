@@ -270,6 +270,7 @@ struct ResourceActionSheet: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 28)
         .background(AppTheme.card)
+        .preferredColorScheme(env.preferences.colorScheme)
         .onAppear { filename = target.filename }
         .confirmationDialog(deleteTitle, isPresented: $showDeleteConfirm, titleVisibility: .visible) {
             Button(env.preferences.t("删除", en: "Delete", pl: "Usuń"), role: .destructive) {
@@ -458,11 +459,11 @@ struct ResourceActionSheet: View {
                 } label: {
                     Group {
                         if pending {
-                            ProgressView().tint(.white)
+                            ProgressView().tint(AppTheme.primaryActionText)
                         } else {
                             Text(env.preferences.t("保存", en: "Save", pl: "Zapisz"))
                                 .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppTheme.primaryActionText)
                         }
                     }
                     .frame(minWidth: 84, minHeight: 42)
@@ -721,8 +722,21 @@ struct ResourceImagePreviewHost: View {
             }
 
             VStack {
-                HStack {
+                HStack(spacing: 10) {
                     Spacer()
+                    if let target = ResourceTarget.image(fromPreviewSource: source, alt: alt) {
+                        Button {
+                            actionsTarget = target
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 44, height: 44)
+                                .background(Circle().fill(Color.white.opacity(0.18)))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("图片操作"))
+                    }
                     Button(action: onClose) {
                         Image(systemName: "xmark")
                             .font(.system(size: 16, weight: .bold))
@@ -731,8 +745,8 @@ struct ResourceImagePreviewHost: View {
                             .background(Circle().fill(Color.white.opacity(0.18)))
                     }
                     .buttonStyle(.plain)
-                    .padding(16)
                 }
+                .padding(16)
                 Spacer()
             }
         }

@@ -69,6 +69,16 @@ describe("desktop create-note wiring", () => {
     }
   });
 
+  test("keeps desktop narrow viewports and whiteboards out of the standalone mobile web editor", () => {
+    const mutationsSource = readFileSync(new URL("../hooks/useWorkspaceMutations.ts", import.meta.url), "utf8");
+    const standaloneHookSource = readFileSync(new URL("../hooks/useStandaloneMobileEditor.ts", import.meta.url), "utf8");
+    expect(mutationsSource).toContain("parseWhiteboardDocument(contentMarkdown)");
+    expect(mutationsSource).toContain("shouldUseStandaloneMobileEditor({");
+    expect(mutationsSource).not.toMatch(/if \(!isDesktopViewport\(\)(?: && !isStructuredNote)?\)\s*(?:\{\s*)?openStandaloneMobileEditor/);
+    expect(standaloneHookSource).toContain("shouldUseStandaloneMobileEditor({");
+    expect(standaloneHookSource).toContain("requestEdit: desktopRuntime ? undefined : requestEdit");
+  });
+
   test("ignores a second new-note request while the first create is still in flight", () => {
     expect(workspaceSource).toContain("createMemoInFlightRef");
     expect(workspaceSource).toContain("createMemoInFlightRef.current || createMemoMutation.isPending");
@@ -81,6 +91,14 @@ describe("desktop create-note wiring", () => {
     expect(queuedSyncSource).toContain("if (mappings instanceof Map) applyWorkspaceMemoIdMappings(mappings);");
     expect(queuedSyncSource).toContain("if (result.paused) return;");
     expect(editorSource).toContain("updateEditorMemoFieldsForRenderedMemo(");
+  });
+
+  test("clears pending created-note selection on delete and ignores deleted remaps", () => {
+    const removalSource = readFileSync(new URL("../hooks/useWorkspaceMemoRemoval.ts", import.meta.url), "utf8");
+    expect(removalSource).toContain("onDeletingMemoIds?.(deletedMemoIds)");
+    expect(workspaceSource).toContain("clearPendingCreatedMemo()");
+    expect(workspaceSource).toContain("setCreatedMemoEditId");
+    expect(queuedSyncSource).toContain("if (remappedMemo?.isDeleted)");
   });
 
   test("shows a content-area overlay while a WeChat chat import is pending or running", () => {

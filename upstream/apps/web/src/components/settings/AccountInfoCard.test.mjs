@@ -119,11 +119,57 @@ test("managed cloud sessions show EdgeEver Cloud tier badges, billing link, and 
     expect(trialDoc.querySelector('[data-cloud-tier-badge="true"]')?.getAttribute("data-cloud-tier")).toBe("trial");
     expect(trialText).not.toContain(enUS.accountInfo.cloudService);
     expect(trialText).toContain(enUS.accountInfo.cloudTrial);
+    expect(trialText).not.toContain(enUS.session.currentInstance);
+    expect(trialText).not.toContain(enUS.users.roles.owner);
     expect(trialText).not.toContain(enUS.session.webSignOutDescription);
     const trialLink = trialDoc.querySelector("a");
     expect(trialLink?.getAttribute("href")).toBe("/_cloud/billing");
     expect(trialLink?.getAttribute("target")).toBeNull();
     expect(trialLink?.textContent).toContain(enUS.accountInfo.cloudUpgrade);
+    expect(trialLink?.getAttribute("class")).toContain("bg-primary");
+    expect(trialDoc.querySelector('[data-cloud-promo-badge="true"]')).toBeNull();
+
+    // Active public promotion is highlighted in charcoal alongside the billing CTA
+    const promoHtml = renderToStaticMarkup(createElement(I18nextProvider, { i18n },
+      createElement(AccountInfoCard, {
+        user: { id: "user-1", username: "alice", displayName: "Alice", role: "owner" },
+        cloud: {
+          ...trialCloud,
+          promo: {
+            campaign: "new_year_early_bird",
+            discountPercent: 25,
+            endsAt: "2099-01-15T15:59:59.000Z",
+          },
+        },
+        isLoggingOut: false,
+        onLogout() {},
+      }),
+    ));
+    const promoDoc = parseHTML(promoHtml).document;
+    const promoBadge = promoDoc.querySelector('[data-cloud-promo-badge="true"]');
+    expect(promoBadge?.textContent).toContain("New Year Early-Bird");
+    expect(promoBadge?.textContent).toContain("25% off");
+    expect(promoBadge?.getAttribute("class")).toContain("bg-[#2a3037]");
+    expect(promoBadge?.getAttribute("class")).not.toContain("emerald");
+    expect(promoBadge?.getAttribute("class")).not.toContain("green");
+
+    // Expired public promotion is omitted automatically
+    const expiredPromoHtml = renderToStaticMarkup(createElement(I18nextProvider, { i18n },
+      createElement(AccountInfoCard, {
+        user: { id: "user-1", username: "alice", displayName: "Alice", role: "owner" },
+        cloud: {
+          ...trialCloud,
+          promo: {
+            campaign: "new_year_early_bird",
+            discountPercent: 25,
+            endsAt: "2020-01-01T00:00:00.000Z",
+          },
+        },
+        isLoggingOut: false,
+        onLogout() {},
+      }),
+    ));
+    expect(parseHTML(expiredPromoHtml).document.querySelector('[data-cloud-promo-badge="true"]')).toBeNull();
 
     // Paid Ultra user on Desktop sees Ultra flagship badge + "Plan & billing" CTA in external browser
     globalThis.window = {
@@ -211,11 +257,15 @@ test("renders user avatar image when avatarUrl is valid and ignores unsafe schem
         }),
       ),
     );
-    const img = parseHTML(withAvatarHtml).document.querySelector("img");
+    const withAvatarDoc = parseHTML(withAvatarHtml).document;
+    const img = withAvatarDoc.querySelector("img");
     expect(img).not.toBeNull();
     expect(img.getAttribute("src")).toBe(avatarUrl);
     expect(img.getAttribute("referrerPolicy") ?? img.getAttribute("referrerpolicy")).toBe("no-referrer");
     expect(img.getAttribute("alt")).toBe("Alice");
+    const withAvatarText = withAvatarDoc.querySelector("div")?.textContent ?? "";
+    expect(withAvatarText).toContain("alice@gmail.com");
+    expect(withAvatarText).not.toContain("@alice@gmail.com");
 
     const unsafeHtml = renderToStaticMarkup(
       createElement(I18nextProvider, { i18n },
@@ -232,9 +282,95 @@ test("renders user avatar image when avatarUrl is valid and ignores unsafe schem
         }),
       ),
     );
-    expect(parseHTML(unsafeHtml).document.querySelector("img")).toBeNull();
+    const unsafeDoc = parseHTML(unsafeHtml).document;
+    expect(unsafeDoc.querySelector("img")).toBeNull();
+    expect(unsafeDoc.querySelector('[data-avatar-initials="true"]')?.textContent).toBe("A");
+
+    const appleNumericHtml = renderToStaticMarkup(
+      createElement(I18nextProvider, { i18n },
+        createElement(AccountInfoCard, {
+          user: {
+            id: "user-2",
+            username: "1245207870@qq.com",
+            displayName: "1245207870",
+            avatarUrl: null,
+            role: "owner",
+          },
+          isLoggingOut: false,
+          onLogout() {},
+        }),
+      ),
+    );
+    const appleNumericDoc = parseHTML(appleNumericHtml).document;
+    expect(appleNumericDoc.querySelector("img")).toBeNull();
+    expect(appleNumericDoc.querySelector('[data-avatar-initials="true"]')?.textContent).toBe("12");
+
+    const symbolsOnlyHtml = renderToStaticMarkup(
+      createElement(I18nextProvider, { i18n },
+        createElement(AccountInfoCard, {
+          user: {
+            id: "user-3",
+            username: "---",
+            displayName: "   ",
+            avatarUrl: null,
+            role: "owner",
+          },
+          isLoggingOut: false,
+          onLogout() {},
+        }),
+      ),
+    );
+    const symbolsOnlyDoc = parseHTML(symbolsOnlyHtml).document;
+    expect(symbolsOnlyDoc.querySelector("img")).toBeNull();
+    expect(symbolsOnlyDoc.querySelector('[data-avatar-initials="true"]')).toBeNull();
   } finally {
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
   }
+});
+
+test("LoginDevicesCard shows session count and revoke-other-devices button when other sessions exist", async () => {
+  const i18n = createInstance();
+  await i18n.init({ lng: "en-US", resources: { "en-US": { translation: enUS } } });
+  const now = new Date().toISOString();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } });
+  queryClient.setQueryData(["auth", "sessions"], {
+    sessions: [
+      {
+        id: "s-current",
+        label: "EdgeEver",
+        userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/130.0.0.0",
+        ipAddress: null,
+        ipCountry: "US",
+        ipRegion: "Arizona",
+        isCurrent: true,
+        lastSeenAt: now,
+        createdAt: now,
+      },
+      {
+        id: "s-other",
+        label: "EdgeEver Cloud",
+        userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/130.0.0.0",
+        ipAddress: null,
+        ipCountry: "US",
+        ipRegion: "Arizona",
+        isCurrent: false,
+        lastSeenAt: now,
+        createdAt: now,
+      },
+    ],
+  });
+
+  const html = renderToStaticMarkup(
+    createElement(I18nextProvider, { i18n },
+      createElement(QueryClientProvider, { client: queryClient },
+        createElement(LoginDevicesCard, { authRequired: true }),
+      ),
+    ),
+  );
+  const doc = parseHTML(html).document;
+  expect(html).toContain(enUS.loginDevices.revokeOthers);
+  expect(doc.querySelector("ul")?.querySelectorAll("li").length).toBe(2);
+  expect(doc.querySelector("p[title]")).toBeNull();
+  queryClient.clear();
 });

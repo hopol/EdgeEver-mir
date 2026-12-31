@@ -38,11 +38,12 @@ import { NotebookTreeItem } from "./NotebookTreeItem";
 import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useShowDescendantNotesPreference } from "@/lib/descendant-notes-preference";
-import type { Notebook, AuthUser, CloudInstanceInfo, NoteCreateKind } from "@edgeever/shared";
+import type { Notebook, AuthUser, CloudInstanceInfo, NoteCreateKind, TagSummary } from "@edgeever/shared";
 import type { NotebookDropPosition, NotebookSortMode } from "@/lib/app-helpers";
 import type { SyncQueueSummary } from "@/lib/sync-queue";
 import {
   buildNotebookTree,
+  getNotebookAncestorIds,
   getNotebookSortOptions,
   getNotebookSortComparator,
   hasEdgeEverDragData,
@@ -53,13 +54,17 @@ import {
   writeNotebookTreeCollapsedIdsPreference,
   writeNotebookSortPreference,
 } from "@/lib/app-helpers";
+import { usePinnedTagsSection } from "@/lib/pinned-tags";
 import type { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
 import { ClientDownloadLinks } from "./ClientDownloadLinks";
-import { resolveSafeAvatarUrl } from "@/lib/avatar";
+import { resolveAvatarInitials, resolveSafeAvatarUrl } from "@/lib/avatar";
+import { handleCloudBillingLinkClick } from "@/lib/cloud-billing-handoff";
 import {
   computeTrialDaysRemaining,
+  formatCloudPromoEndDate,
   getCloudTierBadgeClassName,
   isMobileAppShell,
+  resolveActiveCloudPromo,
   resolveBillingLink,
   resolveCloudTierKind,
 } from "@/lib/cloud-tier";
@@ -76,6 +81,8 @@ import {
   renderPluginSidebarIcon,
 } from "./notebook-pane/SidebarPrimitives";
 import { SyncStatusBar } from "./notebook-pane/SyncStatusBar";
+import { PinnedTagList } from "./notebook-pane/PinnedTagList";
+import { PinnedGroupDropLine, hasPinnedGroupDragData, usePinnedGroupDrag } from "./notebook-pane/pinned-group-drag";
 
 const NOTEBOOK_DRAG_SCROLL_EDGE_PX = 56;
 const NOTEBOOK_DRAG_SCROLL_MAX_STEP_PX = 18;
@@ -100,6 +107,12 @@ export const NotebookPane = ({
   onOpenSharedWithMe,
   showSharedWithMe = false,
   onOpenTags,
+  pinnedTags,
+  onLoadTags,
+  selectedTag,
+  onSelectTag,
+  onTogglePinnedTag,
+  onMovePinnedTag,
   onOpenAssets,
   onOpenTemplates,
   onOpenImport,
@@ -119,6 +132,7 @@ export const NotebookPane = ({
   onDiscardConflicts,
   demoMode = false,
   cloud = null,
+  cloudReadOnly = false,
   onResetDemo,
   isResettingDemo = false,
   collapsed = false,
@@ -144,6 +158,12 @@ export const NotebookPane = ({
   onOpenSharedWithMe?: () => void;
   showSharedWithMe?: boolean;
   onOpenTags: () => void;
+  pinnedTags: string[];
+  onLoadTags: () => Promise<{ tags: TagSummary[] }>;
+  selectedTag: string | null;
+  onSelectTag: (tag: string) => void;
+  onTogglePinnedTag: (tag: string) => void;
+  onMovePinnedTag: (tag: string, targetTag: string, position: "before" | "after") => void;
   onOpenAssets: () => void;
   onOpenTemplates: () => void;
   onOpenImport?: () => void;
@@ -168,19 +188,21 @@ export const NotebookPane = ({
   isLoggingOut: boolean;
   demoMode?: boolean;
   cloud?: CloudInstanceInfo | null;
+  cloudReadOnly?: boolean;
   onResetDemo?: () => void;
   isResettingDemo?: boolean;
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
   collapseShortcutLabel?: string;
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const pluginSnapshot = useSyncExternalStore(pluginHost.subscribe, pluginHost.getSnapshot, pluginHost.getSnapshot);
   const showDescendantNotes = useShowDescendantNotesPreference();
   const { unseen: deployedUpdateUnseen } = useDeployedUpdateNotice();
   // Temporarily keep template actions out of the primary workspace navigation.
   const showTemplateEntry = true;
   const profileAvatarUrl = resolveSafeAvatarUrl(user?.avatarUrl);
+  const profileAvatarInitials = resolveAvatarInitials(user, 1);
   const [profileAvatarFailed, setProfileAvatarFailed] = useState(false);
 
   useEffect(() => {
@@ -196,6 +218,14 @@ export const NotebookPane = ({
       className="h-[18px] w-[18px] max-w-none shrink-0 rounded-full object-cover ring-1 ring-slate-900/10 dark:ring-white/15"
       onError={() => setProfileAvatarFailed(true)}
     />
+  ) : profileAvatarInitials ? (
+    <span
+      data-profile-avatar-initials="true"
+      aria-hidden="true"
+      className="flex h-[18px] w-[18px] shrink-0 select-none items-center justify-center rounded-full bg-gradient-to-b from-[#f1f3f6] to-[#e4e8ee] text-[10px] font-semibold leading-none text-[#2a3037] ring-1 ring-slate-900/10 dark:from-[#3d444d] dark:to-[#2a3037] dark:text-slate-100 dark:ring-white/15"
+    >
+      {profileAvatarInitials}
+    </span>
   ) : (
     <CircleUserRound className="h-4 w-4" />
   );
@@ -203,8 +233,31 @@ export const NotebookPane = ({
   const desktopClient = typeof window !== "undefined" && window.edgeeverDesktop?.isAvailable === true;
   const sidebarBillingLink = isMobileAppShell() ? null : resolveBillingLink(cloud?.billingUrl, desktopClient);
   const trialDaysRemaining = cloudTier === "trial" ? computeTrialDaysRemaining(cloud?.trialEndsAt) : null;
-  const showSidebarTrialLink = cloudTier === "trial" && Boolean(sidebarBillingLink);
-  const trialEndingSoon = trialDaysRemaining !== null && trialDaysRemaining <= 3;
+  const showSidebarTrialLink =
+    (cloudTier === "trial" || cloudTier === "free" || cloudReadOnly) && Boolean(sidebarBillingLink);
+  const trialEndingSoon = cloudReadOnly || (trialDaysRemaining !== null && trialDaysRemaining <= 3);
+  const sidebarBillingStatusLabel = cloudReadOnly
+    ? t("accountInfo.cloudReadOnly")
+    : cloudTier === "trial"
+      ? (trialDaysRemaining !== null
+        ? t("accountInfo.cloudTrialDaysLeft", { days: trialDaysRemaining })
+        : t("accountInfo.cloudTrial"))
+      : t("accountInfo.cloudPlans.free");
+  const activeCloudPromo = showSidebarTrialLink ? resolveActiveCloudPromo(cloud?.promo) : null;
+  const promoCampaignLabel = activeCloudPromo
+    ? t(`accountInfo.cloudPromo.campaigns.${activeCloudPromo.campaign}`)
+    : null;
+  const promoDiscountLabel = activeCloudPromo
+    ? t("accountInfo.cloudPromo.discountBadge", { percent: activeCloudPromo.discountPercent })
+    : null;
+  const promoEndDateLabel = activeCloudPromo
+    ? formatCloudPromoEndDate(activeCloudPromo.endsAt, i18n.language)
+    : null;
+  const promoTooltip = activeCloudPromo && promoCampaignLabel && promoDiscountLabel
+    ? promoEndDateLabel
+      ? `${promoCampaignLabel} · ${promoDiscountLabel} · ${t("accountInfo.cloudPromo.until", { date: promoEndDateLabel })}`
+      : `${promoCampaignLabel} · ${promoDiscountLabel}`
+    : undefined;
   const cloudBadgeLabel = cloudTier === "trial"
     ? t("accountInfo.cloudTierBadge.trial")
     : cloudTier === "free"
@@ -214,6 +267,7 @@ export const NotebookPane = ({
         : cloudTier === "pro"
           ? t("accountInfo.cloudPlans.pro")
           : "Cloud";
+  const scrolledNotebookId = useRef<string | null>(null);
   const notebookScrollRef = useRef<HTMLDivElement | null>(null);
   const notebookDragScrollFrameRef = useRef<number | null>(null);
   const [expandSiblingsRequest, setExpandSiblingsRequest] = useState<{ parentId: string | null; token: number } | null>(null);
@@ -255,7 +309,7 @@ export const NotebookPane = ({
   }, []);
 
   const handleNotebookScrollDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-    if (!hasEdgeEverDragData(event.dataTransfer)) {
+    if (!hasEdgeEverDragData(event.dataTransfer) && !hasPinnedGroupDragData(event.dataTransfer)) {
       stopNotebookDragAutoScroll();
       return;
     }
@@ -302,6 +356,14 @@ export const NotebookPane = ({
     retry: false,
     refetchOnMount: "always",
   });
+  const pinnedTagsSection = usePinnedTagsSection();
+  const pinnedGroupDrag = usePinnedGroupDrag(pinnedTagsSection, stopNotebookDragAutoScroll);
+  const tagsQuery = useQuery({
+    queryKey: ["tags"],
+    queryFn: onLoadTags,
+    networkMode: "offlineFirst",
+    enabled: pinnedTags.length > 0 && !pinnedTagsSection.collapsed && !collapsed,
+  });
   const sharedNotebookIds = useMemo(() => new Set(notebookSharesQuery.data?.shares.map(share => share.notebookId) ?? []), [notebookSharesQuery.data]);
   const tree = useMemo(() => buildNotebookTree(notebooks, getNotebookSortComparator(notebookSortMode)), [notebooks, notebookSortMode]);
   const activeNotebookSortLabel = notebookSortOptions.find((option) => option.value === notebookSortMode)?.label ?? t("options.notebookSort.nameAsc");
@@ -344,24 +406,67 @@ export const NotebookPane = ({
   }, []);
 
   useEffect(() => {
-    if (!selectedNotebookId) {
+    if (scrolledNotebookId.current === selectedNotebookId) return;
+    scrolledNotebookId.current = null;
+    if (!selectedNotebookId || collapsed || notebookSectionCollapsed || isLoading) return;
+
+    const ancestors = getNotebookAncestorIds(tree, selectedNotebookId);
+    const closed = ancestors.filter((id) => id !== selectedNotebookId && collapsedNotebookIds.has(id));
+    if (closed.length > 0) {
+      setCollapsedNotebookIds((current) => {
+        const next = new Set(current);
+        for (const id of closed) next.delete(id);
+        return next;
+      });
       return;
     }
 
-    window.setTimeout(() => {
-      const selectedNode = notebookScrollRef.current?.querySelector<HTMLElement>(
-        `[data-notebook-id="${CSS.escape(selectedNotebookId)}"]`
-      );
+    const selectedNode = notebookScrollRef.current?.querySelector<HTMLElement>(
+      `[data-notebook-id="${CSS.escape(selectedNotebookId)}"]`
+    );
+    if (!selectedNode) return;
 
-      selectedNode?.scrollIntoView({ block: "nearest" });
-    }, 0);
-  }, [selectedNotebookId, tree]);
+    let observer: ResizeObserver | undefined;
+    const scroll = () => {
+      if (!selectedNode.getClientRects().length) {
+        observer ??= new ResizeObserver(scroll);
+        observer.observe(selectedNode);
+        return;
+      }
+      observer?.disconnect();
+      selectedNode.scrollIntoView({ block: "nearest" });
+      scrolledNotebookId.current = selectedNotebookId;
+    };
+    const timer = window.setTimeout(scroll, 0);
+    return () => {
+      window.clearTimeout(timer);
+      observer?.disconnect();
+    };
+  }, [selectedNotebookId, tree, collapsedNotebookIds, collapsed, notebookSectionCollapsed, isLoading]);
+
+  const activePinnedTag = !isPluginPanelActive && view === "notebook" && selectedTag !== null && pinnedTags.includes(selectedTag)
+    ? selectedTag
+    : null;
+  // The collapsed rail has no pinned tags, so "All notes" stays highlighted there.
+  const pinnedTagHighlighted = activePinnedTag !== null && !collapsed;
+
+  const pinnedTagList = (
+    <PinnedTagList
+      tags={pinnedTags}
+      tagSummaries={tagsQuery.data?.tags}
+      activeTag={activePinnedTag}
+      section={pinnedTagsSection}
+      onSelectTag={onSelectTag}
+      onUnpinTag={onTogglePinnedTag}
+      onMoveTag={onMovePinnedTag}
+    />
+  );
 
   const visible = ({ id }: { id: string }) => !sidebar.hidden.includes(id);
   const navigation = orderEntries([
     {
       id: "all",
-      active: !isPluginPanelActive && view === "notebook" && selectedNotebookId === null,
+      active: !isPluginPanelActive && view === "notebook" && selectedNotebookId === null && !pinnedTagHighlighted,
       icon: <LayoutList className="h-4 w-4" />,
       label: t("notebookPane.allMemos"),
       onClick: onBackToList,
@@ -497,10 +602,16 @@ export const NotebookPane = ({
       <div
         ref={notebookScrollRef}
         className="flex-1 overflow-y-auto px-3 py-4 lg:pt-0"
-        onDragEnd={stopNotebookDragAutoScroll}
+        onDragEnd={() => {
+          stopNotebookDragAutoScroll();
+          pinnedGroupDrag.clear();
+        }}
+        onDragOverCapture={pinnedGroupDrag.onDragOverCapture}
+        onDropCapture={pinnedGroupDrag.onDropCapture}
         onDragLeave={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
             stopNotebookDragAutoScroll();
+            pinnedGroupDrag.clear();
           }
         }}
         onDragOver={handleNotebookScrollDragOver}
@@ -517,6 +628,9 @@ export const NotebookPane = ({
             />
           )}
         </nav>
+
+        {!pinnedTagsSection.belowNotebooks && pinnedTagList}
+        <PinnedGroupDropLine markerRef={pinnedGroupDrag.notebooksStartRef} visible={pinnedGroupDrag.lineAbove} />
 
         <div className="group mb-2 flex items-center justify-between gap-2">
           <SidebarSectionLabel
@@ -603,6 +717,8 @@ export const NotebookPane = ({
           </div>
         )}
 
+        <PinnedGroupDropLine markerRef={pinnedGroupDrag.notebooksEndRef} visible={pinnedGroupDrag.lineBelow} />
+        {pinnedTagsSection.belowNotebooks && pinnedTagList}
       </div>
       </div>
 
@@ -686,27 +802,65 @@ export const NotebookPane = ({
               href={sidebarBillingLink.href}
               target={sidebarBillingLink.openInNewTab ? "_blank" : undefined}
               rel={sidebarBillingLink.openInNewTab ? "noopener noreferrer" : undefined}
+              onClick={(event) => handleCloudBillingLinkClick(event, sidebarBillingLink)}
+              title={promoTooltip}
               data-cloud-trial-entry="true"
+              data-cloud-readonly-entry={cloudReadOnly ? "true" : undefined}
+              data-cloud-promo-active={activeCloudPromo ? "true" : undefined}
               className={cn(
-                "group flex h-8 w-full items-center justify-between gap-2 rounded-lg border px-2.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70",
-                trialEndingSoon
-                  ? "border-slate-300 bg-slate-100/90 hover:border-slate-400 hover:bg-slate-100"
-                  : "border-slate-200/90 bg-card/85 hover:border-slate-300 hover:bg-card",
+                "group w-full rounded-lg border px-2.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70",
+                activeCloudPromo
+                  ? "flex flex-col gap-1 border-slate-300/95 bg-slate-50/95 py-2 hover:border-slate-400 hover:bg-slate-100/90"
+                  : cn(
+                    "flex h-8 items-center justify-between gap-2",
+                    trialEndingSoon
+                      ? "border-slate-300 bg-slate-100/90 hover:border-slate-400 hover:bg-slate-100"
+                      : "border-slate-200/90 bg-card/85 hover:border-slate-300 hover:bg-card",
+                  ),
               )}
             >
-              <span className="min-w-0 truncate text-slate-600">
-                {trialDaysRemaining !== null
-                  ? t("accountInfo.cloudTrialDaysLeft", { days: trialDaysRemaining })
-                  : t("accountInfo.cloudTrial")}
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-slate-900 underline decoration-slate-900/45 underline-offset-[3px] transition-colors group-hover:decoration-slate-900">
-                <span>{t("accountInfo.cloudTrialBuy")}</span>
-                {sidebarBillingLink.openInNewTab ? (
-                  <ArrowUpRight className="h-3 w-3 shrink-0 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
-                ) : (
-                  <ArrowRight className="h-3 w-3 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
-                )}
-              </span>
+              {activeCloudPromo && promoCampaignLabel && promoDiscountLabel ? (
+                <>
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="min-w-0 truncate font-medium text-foreground">
+                      {promoCampaignLabel}
+                    </span>
+                    <span
+                      data-cloud-promo-badge="true"
+                      className="inline-flex shrink-0 items-center rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground"
+                    >
+                      {promoDiscountLabel}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[11px] leading-4">
+                    <span className="min-w-0 truncate text-slate-500">
+                      {sidebarBillingStatusLabel}
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-slate-900 underline decoration-slate-900/45 underline-offset-[3px] transition-colors group-hover:decoration-slate-900">
+                      <span>{t("accountInfo.cloudTrialBuy")}</span>
+                      {sidebarBillingLink.openInNewTab ? (
+                        <ArrowUpRight className="h-3 w-3 shrink-0 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
+                      ) : (
+                        <ArrowRight className="h-3 w-3 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+                      )}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span className="min-w-0 truncate text-slate-600">
+                    {sidebarBillingStatusLabel}
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-slate-900 underline decoration-slate-900/45 underline-offset-[3px] transition-colors group-hover:decoration-slate-900">
+                    <span>{t("accountInfo.cloudTrialBuy")}</span>
+                    {sidebarBillingLink.openInNewTab ? (
+                      <ArrowUpRight className="h-3 w-3 shrink-0 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
+                    ) : (
+                      <ArrowRight className="h-3 w-3 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+                    )}
+                  </span>
+                </>
+              )}
             </a>
           )}
           {!window.edgeeverDesktop?.isAvailable && (

@@ -126,7 +126,9 @@ describe("NotebookPane sidebar collapse", () => {
     expect(profileRow).toContain('data-cloud-tier={cloudTier}');
     expect(profileRow).toContain("{profileIcon}");
     expect(source).toContain("resolveSafeAvatarUrl(user?.avatarUrl)");
+    expect(source).toContain("resolveAvatarInitials(user, 1)");
     expect(source).toContain('data-profile-avatar="true"');
+    expect(source).toContain('data-profile-avatar-initials="true"');
     expect(source).toContain('referrerPolicy="no-referrer"');
     expect(source).toContain("icon={profileIcon}");
   });
@@ -290,7 +292,13 @@ describe("Cloud trial sidebar entry", () => {
     );
 
     expect(source).toContain('data-cloud-trial-entry="true"');
+    expect(source).toContain('data-cloud-readonly-entry={cloudReadOnly ? "true" : undefined}');
+    expect(source).toContain('data-cloud-promo-active={activeCloudPromo ? "true" : undefined}');
+    expect(source).toContain('data-cloud-promo-badge="true"');
+    expect(source).toContain('cloudTier === "trial" || cloudTier === "free" || cloudReadOnly');
+    expect(source).toContain("resolveActiveCloudPromo(cloud?.promo)");
     expect(source).toContain('t("accountInfo.cloudTrialDaysLeft"');
+    expect(source).toContain('t("accountInfo.cloudReadOnly")');
     expect(source).toContain('t("accountInfo.cloudTrialBuy")');
     expect(source).toContain("text-slate-900 underline decoration-slate-900/45 underline-offset-[3px]");
     expect(source).toContain("{cloud && cloudTier && !showSidebarTrialLink ? (");
@@ -303,6 +311,33 @@ describe("Cloud trial sidebar entry", () => {
     for (const catalog of catalogs) {
       expect(catalog).toContain("cloudTrialDaysLeft");
       expect(catalog).toContain("cloudTrialBuy");
+      expect(catalog).toContain("cloudReadOnly");
+      expect(catalog).toContain("cloudPromo");
+      expect(catalog).toContain("new_year_early_bird");
     }
+  });
+});
+
+describe("NotebookPane selection scrolling", () => {
+  const effect = source.slice(source.indexOf("if (scrolledNotebookId.current"), source.indexOf("const pinnedTagHighlighted"));
+
+  test("scrolls once after mount and skips tree refreshes for the same selection", () => {
+    expect(effect).toMatch(/if \(scrolledNotebookId.current === selectedNotebookId\) return;[\s\S]*selectedNode\.scrollIntoView\(\{ block: "nearest" \}\);\s*scrolledNotebookId.current = selectedNotebookId;/);
+  });
+
+  test("clears the previous selection before waiting for another notebook or All notes", () => {
+    expect(effect).toMatch(/scrolledNotebookId.current = null;\s*if \(!selectedNotebookId \|\| collapsed \|\| notebookSectionCollapsed \|\| isLoading\) return;/);
+  });
+
+  test("waits for closed ancestors and hidden rows before recording a scroll", () => {
+    expect(effect).toContain("getNotebookAncestorIds(tree, selectedNotebookId)");
+    expect(effect).toContain("id !== selectedNotebookId && collapsedNotebookIds.has(id)");
+    expect(effect).toContain("if (!selectedNode) return;");
+    expect(effect).toMatch(/if \(!selectedNode.getClientRects\(\).length\)[\s\S]*observer.observe\(selectedNode\);\s*return;/);
+    expect(effect).toContain("[selectedNotebookId, tree, collapsedNotebookIds, collapsed, notebookSectionCollapsed, isLoading]");
+  });
+
+  test("cancels pending work on selection change or unmount", () => {
+    expect(effect).toMatch(/const timer = window.setTimeout\(scroll, 0\);\s*return \(\) => \{\s*window.clearTimeout\(timer\);\s*observer\?\.disconnect\(\);/);
   });
 });

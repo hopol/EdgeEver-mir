@@ -8,8 +8,10 @@ import { promisify } from "node:util";
 import { createServer } from "node:http";
 import { fetchEdgeEverApp } from "../../../api/src/index.ts";
 import { createSelfHostedStorageAdapter } from "../../../api/src/self-hosted-storage-adapter.ts";
+import { SharedTableMigration } from "../../../api/src/table-storage-migration.ts";
 import { BackupManager } from "../main/backup-manager.mjs";
 import { createEdgeEverClient } from "../../../../packages/client/src/index.ts";
+import { addTableRecord, parseTableDocument, serializeTableDocument, setTableHistoryTracking, tableFieldHistory, updateTableCell } from "../../../../packages/shared/src/index.ts";
 
 const cleanups = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); });
@@ -25,7 +27,7 @@ const instance = async ({ intercept } = {}) => {
   } });
   cleanups.push(() => { server.stop(true); db.close(); });
   const baseUrl = `http://127.0.0.1:${server.port}`;
-  return { db, server, baseUrl, client: createEdgeEverClient({ baseUrl }) };
+  return { db, env, server, baseUrl, client: createEdgeEverClient({ baseUrl }) };
 };
 
 let bundle;
@@ -320,4 +322,104 @@ test("verify checks archives offline and rejects damaged files and wrong passwor
   const truncated = await launch({ operation: "verify", context: offline, path: damaged, stagingDirectory: damagedStaging });
   await expect(truncated.next("done")).rejects.toMatchObject({ code: "invalidZip" });
   expect(await readdir(damagedStaging)).toEqual([]);
+}, 20000);
+
+test("exports and restores structured tables with property history without sending undefined cursors (#1119)", async () => {
+  const backupQueries = [];
+  const source = await instance({
+    intercept(request) {
+      const url = new URL(request.url);
+      if (url.pathname === "/api/v1/backups/data") {
+        backupQueries.push({
+          kind: url.searchParams.get("kind"),
+          after: url.searchParams.get("after"),
+        });
+      }
+    },
+  });
+  const activateSharedTables = async (storageDb) => {
+    const migration = new SharedTableMigration(storageDb);
+    let status = await migration.start();
+    while (status.phase === "copying") status = await migration.advance();
+    await migration.activate();
+  };
+  await activateSharedTables(source.env.storage.db);
+  const { notebook } = await source.client.createNotebook({ name: "Tracked tables" });
+  let table = setTableHistoryTracking(
+    {
+      schemaVersion: 4,
+      fields: [{ id: "state", name: "State", type: "text" }],
+      records: [],
+      views: [{ id: "grid", name: "Grid", match: "all", filters: [], sorts: [] }],
+    },
+    "state",
+    true,
+  );
+  table = addTableRecord(table, "row-1", { state: "new" }, { occurredAt: "2026-12-30T01:00:00Z", operationId: "op-create" });
+  table = updateTableCell(table, "row-1", "state", "done", { occurredAt: "2026-12-30T02:00:00Z", operationId: "op-update" });
+  // A full first page and a single event on the second exercise both cursor forms.
+  for (let index = 2; index <= 50; index++) {
+    table = addTableRecord(table, `row-${index}`, { state: "new" });
+  }
+  const { memo } = await source.client.createMemo({
+    notebookId: notebook.id,
+    title: "History table",
+    noteType: "table",
+    contentMarkdown: serializeTableDocument(table),
+  });
+
+  // Pre-migration revisions have no table reference. Only the current memo
+  // determines whether ZIP v3 includes its revisions.
+  const { memo: plain } = await source.client.createMemo({ notebookId: notebook.id, contentMarkdown: "Plain note" });
+  const before = await source.client.getJsonBackupState();
+  const addRevision = source.db.query(`INSERT INTO memo_revisions
+    (id, memo_id, revision, content_json, content_markdown, content_hash, created_by)
+    VALUES (?, ?, 1, '{"type":"doc","content":[]}', 'Previous', 'previous', 'owner')`);
+  addRevision.run("legacy-table", memo.id);
+  addRevision.run("legacy-plain", plain.id);
+  const sourceState = await source.client.getJsonBackupState();
+  expect(sourceState.tableChunks).toBe(true);
+  expect(sourceState.counts.revisions).toBe(before.counts.revisions + 1);
+  const archive = join(await directory(), "table-history-backup.zip");
+  const exported = await launch({
+    operation: "export",
+    context: { baseUrl: source.baseUrl, accountId: null, token: "", locale: "en-US" },
+    path: archive,
+    version: { edgeeverVersion: "2.80.0", buildId: "history-cursor" },
+  });
+  const done = await exported.next("done");
+  expect(done.result.manifest.counts).toEqual(sourceState.counts);
+  const historyQueries = backupQueries.filter((query) => query.kind === "tablePropertyHistory");
+  expect(historyQueries).toHaveLength(2);
+  expect(historyQueries[0].after).toBe("");
+  expect(JSON.parse(historyQueries[1].after)).toMatchObject({ revision: 1, kind: 0, eventId: expect.any(String) });
+
+  const requestHistory = after => source.client.getJsonBackupData(sourceState, {
+    kind: "tablePropertyHistory", memoId: memo.id, since: "0", through: "1", after,
+  });
+  const firstPage = await requestHistory("undefined");
+  expect(firstPage.history.events).toHaveLength(50);
+  expect(firstPage.next).toEqual(JSON.parse(historyQueries[1].after));
+  await expect(requestHistory("broken")).rejects.toMatchObject({ status: 400, code: "bad_request" });
+
+  const target = await instance();
+  await activateSharedTables(target.env.storage.db);
+  const restore = await launch({
+    operation: "import",
+    context: { baseUrl: target.baseUrl, accountId: null, token: "" },
+    path: archive,
+    stagingDirectory: await directory(),
+  });
+  await restore.next("ready");
+  restore.worker.postMessage({ type: "confirm" });
+  await restore.next("done");
+
+  const restored = parseTableDocument((await target.client.getMemo(memo.id)).memo.contentMarkdown);
+  expect(restored.records).toEqual(table.records);
+  expect(restored.history.events).toHaveLength(51);
+  // Storage is ordered by event ID, not by the causal order shown for a field.
+  expect(restored.history).toEqual(table.history);
+  expect(tableFieldHistory(restored.history, "row-1", "state").map((event) => event.newValue)).toEqual(["new", "done"]);
+  expect(target.db.query("SELECT id FROM memo_revisions WHERE memo_id IN (?, ?)").all(memo.id, plain.id))
+    .toEqual([{ id: "legacy-plain" }]);
 }, 20000);

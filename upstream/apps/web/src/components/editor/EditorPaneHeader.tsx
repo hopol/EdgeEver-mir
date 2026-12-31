@@ -11,6 +11,7 @@ import {
   Lock,
   LockOpen,
   Mic,
+  PanelTopOpen,
   Paperclip,
   Pencil,
   Share2,
@@ -130,6 +131,8 @@ export type EditorPaneHeaderProps = {
   mobileEditingActive: boolean;
   mobileToolbarOpen: boolean;
   setMobileToolbarOpen: Dispatch<SetStateAction<boolean>>;
+  desktopToolbarVisible: boolean;
+  onToggleDesktopToolbarVisible: () => void;
   mobileNotebookSheetOpen: boolean;
   setMobileNotebookSheetOpen: Dispatch<SetStateAction<boolean>>;
   notebookOptions: NotebookMoveOption[];
@@ -198,6 +201,9 @@ export type EditorPaneHeaderProps = {
   onTogglePhonePreview: () => void;
   onCopyToWeChat: () => void;
   onCopyMemoId: () => void;
+  onCopyMarkdown: () => void;
+  onCopySelectedMarkdown: () => void;
+  hasSelectionInMoreMenu: boolean;
   onDuplicateMemo?: () => void;
   onOpenInNewWindow?: () => void;
   onExportMarkdown: () => void;
@@ -272,6 +278,8 @@ export const EditorPaneHeader = ({
   mobileEditingActive,
   mobileToolbarOpen,
   setMobileToolbarOpen,
+  desktopToolbarVisible,
+  onToggleDesktopToolbarVisible,
   mobileNotebookSheetOpen,
   setMobileNotebookSheetOpen,
   notebookOptions,
@@ -340,6 +348,9 @@ export const EditorPaneHeader = ({
   onTogglePhonePreview,
   onCopyToWeChat,
   onCopyMemoId,
+  onCopyMarkdown,
+  onCopySelectedMarkdown,
+  hasSelectionInMoreMenu,
   onDuplicateMemo,
   onOpenInNewWindow,
   onExportMarkdown,
@@ -365,7 +376,7 @@ export const EditorPaneHeader = ({
   const { t } = useTranslation();
 
   return (
-    <header className="shrink-0 border-b border-[var(--workspace-divider)] bg-transparent">
+    <header className="relative shrink-0 border-b border-[var(--workspace-divider)] bg-transparent">
       <div className={MEMO_EDITOR_TOP_ROW_CLASS_NAME}>
         <div
           className={cn(
@@ -776,6 +787,9 @@ export const EditorPaneHeader = ({
               onTogglePhonePreview={onTogglePhonePreview}
               onCopyToWeChat={onCopyToWeChat}
               onCopyMemoId={onCopyMemoId}
+              onCopyMarkdown={onCopyMarkdown}
+              onCopySelectedMarkdown={onCopySelectedMarkdown}
+              hasSelectionInMoreMenu={hasSelectionInMoreMenu}
               onDuplicateMemo={onDuplicateMemo}
               onOpenInNewWindow={onOpenInNewWindow}
               onExportMarkdown={onExportMarkdown}
@@ -828,7 +842,7 @@ export const EditorPaneHeader = ({
           />
         </Suspense>
       ) : null}
-      {(!isMobileViewport || (mobileToolbarOpen && !useMobilePlainTextEditor)) && (
+      {((!isMobileViewport && desktopToolbarVisible) || (isMobileViewport && mobileToolbarOpen && !useMobilePlainTextEditor)) && (
         <EditorToolbar
           editor={editor}
           readOnly={effectiveReadOnly}
@@ -847,6 +861,7 @@ export const EditorPaneHeader = ({
           onPickMathFormula={onPickMathFormula}
           onInsertEmbeddedWhiteboard={onInsertEmbeddedWhiteboard}
           pluginTaskActions={pluginTaskActions}
+          onCollapseToolbar={!isMobileViewport && !readOnly ? onToggleDesktopToolbarVisible : undefined}
         />
       )}
       {readingStyleSaveError === memo.id && (
@@ -907,6 +922,23 @@ export const EditorPaneHeader = ({
         onCopyDraft={onCopyLocalDraft}
         onRetry={onRetrySave}
       />
+      {!isMobileViewport && !readOnly && !desktopToolbarVisible && (
+        <div className="pointer-events-none absolute right-2 top-full z-20 mt-0.5 hidden sm:flex">
+          <IconTooltip side="left" label={t("editor.expandToolbar")}>
+            <button
+              type="button"
+              data-editor-toolbar-toggle="expand"
+              aria-expanded={false}
+              aria-label={t("editor.expandToolbar")}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={onToggleDesktopToolbarVisible}
+              className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:bg-slate-100 focus-visible:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              <PanelTopOpen className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </IconTooltip>
+        </div>
+      )}
     </header>
   );
 };

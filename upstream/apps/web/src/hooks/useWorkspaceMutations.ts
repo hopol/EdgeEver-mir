@@ -15,6 +15,7 @@ import {
   parseDiagramDocument,
   parseInfographicDocument,
   parseTableDocument,
+  parseWhiteboardDocument,
   posterFallbackMarkdown,
   serializeDiagramDocument,
   serializeInfographicDocument,
@@ -45,7 +46,11 @@ import {
 import { prefersChineseContent } from "@/lib/bilingual-content-locale";
 import { putLocalMemo, putLocalNotebook } from "@/lib/local-mirror";
 import { updateMemoSummaryInLists } from "@/lib/memo-list-cache";
-import { openStandaloneMobileEditor, requiresRemoteMemoForStandaloneMobileEditor } from "@/lib/mobile-editor";
+import {
+  openStandaloneMobileEditor,
+  requiresRemoteMemoForStandaloneMobileEditor,
+  shouldUseStandaloneMobileEditor,
+} from "@/lib/mobile-editor";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { notifyRepositoryMutation } from "@/lib/repository-events";
 import { cacheMemoDetail, memoToSummary } from "@/lib/workspace-memo-cache";
@@ -226,14 +231,17 @@ export function useWorkspaceMutations({
     clearMemoSelection,
   });
 
+  const isStructuredNoteMarkdown = (contentMarkdown: string) => Boolean(
+    parseDiagramDocument(contentMarkdown)
+    || parseTableDocument(contentMarkdown)
+    || parseInfographicDocument(contentMarkdown)
+    || parseWhiteboardDocument(contentMarkdown)
+    || hasPosterDocumentMarker(contentMarkdown),
+  );
+
   const revealCreatedMemo = (memo: MemoDetail) => {
     const targetNotebookId = memo.notebookId;
-    const isStructuredNote = Boolean(
-      parseDiagramDocument(memo.contentMarkdown)
-      || parseTableDocument(memo.contentMarkdown)
-      || parseInfographicDocument(memo.contentMarkdown)
-      || hasPosterDocumentMarker(memo.contentMarkdown),
-    );
+    const isStructuredNote = isStructuredNoteMarkdown(memo.contentMarkdown);
 
     setMemoView("notebook");
     setSearch("");
@@ -263,7 +271,12 @@ export function useWorkspaceMutations({
     setSelectedMemoId(memo.id);
     setActivePane("editor");
 
-    if (!isDesktopViewport() && !isStructuredNote) {
+    if (
+      shouldUseStandaloneMobileEditor({
+        mobileViewport: !isDesktopViewport(),
+        desktopRuntime: Boolean(window.edgeeverDesktop?.isAvailable),
+      }) && !isStructuredNote
+    ) {
       openStandaloneMobileEditor(memo.id);
     }
   };
@@ -275,8 +288,12 @@ export function useWorkspaceMutations({
         desktopRuntime: Boolean(window.edgeeverDesktop?.isAvailable),
       });
       const data = requiresRemoteMemo ? await api.createMemo(input) : await repository.createMemo(input);
-      if (requiresRemoteMemo) notifyRepositoryMutation(localDataScope, { type: "note.created", note: data.memo });
-      await putLocalMemo(localDataScope, data.memo);
+      try {
+        await putLocalMemo(localDataScope, data.memo);
+      } finally {
+        // The note exists on the server even if this device cannot store it.
+        if (requiresRemoteMemo) notifyRepositoryMutation(localDataScope, { type: "note.created", note: data.memo });
+      }
       return data;
     },
     onSuccess: (data) => {
@@ -321,12 +338,15 @@ export function useWorkspaceMutations({
       const data = requiresRemoteMemo
         ? await api.useTemplate(input.templateId, input.notebookId, input.locale, timeZone)
         : await repository.useTemplate(input.templateId, input.notebookId, input.locale, timeZone);
-      if (requiresRemoteMemo) notifyRepositoryMutation(localDataScope, {
-        type: "note.created",
-        note: data.memo,
-        origin: { kind: "template", templateId: input.templateId },
-      });
-      await putLocalMemo(localDataScope, data.memo);
+      try {
+        await putLocalMemo(localDataScope, data.memo);
+      } finally {
+        if (requiresRemoteMemo) notifyRepositoryMutation(localDataScope, {
+          type: "note.created",
+          note: data.memo,
+          origin: { kind: "template", templateId: input.templateId },
+        });
+      }
       return data;
     },
     onSuccess: (data) => {
@@ -342,12 +362,20 @@ export function useWorkspaceMutations({
         queryClient.invalidateQueries({ queryKey: ["memos"] }),
         queryClient.invalidateQueries({ queryKey: ["notebooks"] }),
       ]);
+      const isStructuredNote = isStructuredNoteMarkdown(data.memo.contentMarkdown);
       markUserUrlNavigation();
       setRightView("editor");
-      setCreatedMemoEditId(data.memo.id);
+      setCreatedMemoEditId(isStructuredNote ? null : data.memo.id);
       setSelectedMemoId(data.memo.id);
       setActivePane("editor");
-      if (!isDesktopViewport()) openStandaloneMobileEditor(data.memo.id);
+      if (
+        shouldUseStandaloneMobileEditor({
+          mobileViewport: !isDesktopViewport(),
+          desktopRuntime: Boolean(window.edgeeverDesktop?.isAvailable),
+        }) && !isStructuredNote
+      ) {
+        openStandaloneMobileEditor(data.memo.id);
+      }
     },
   });
 
@@ -469,6 +497,12 @@ export function useWorkspaceMutations({
     activePane,
     clearMemoSelection,
     memos,
+    onDeletingMemoIds: (deletedMemoIds) => {
+      if (pendingCreatedMemoIdRef.current && deletedMemoIds.has(pendingCreatedMemoIdRef.current)) {
+        clearPendingCreatedMemo();
+      }
+      setCreatedMemoEditId((current) => (current && deletedMemoIds.has(current) ? null : current));
+    },
     queryClient,
     repository,
     selectedMemoId,
